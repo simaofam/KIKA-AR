@@ -547,15 +547,15 @@ function deriveKey(pin){
 }
 function importKey(raw){return crypto.subtle.importKey('raw',unb64(raw),{name:'AES-GCM'},true,['encrypt','decrypt']);}
 function exportKey(k){return crypto.subtle.exportKey('raw',k).then(function(r){return b64(new Uint8Array(r));});}
-function encBytes(u8){var iv=crypto.getRandomValues(new Uint8Array(12));return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},S.key,u8).then(function(ct){return {iv:iv,ct:new Uint8Array(ct)};});}
+function encBytes(u8,key){var iv=crypto.getRandomValues(new Uint8Array(12));return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},key||S.key,u8).then(function(ct){return {iv:iv,ct:new Uint8Array(ct)};});}
 function decBytes(iv,ct,key){return crypto.subtle.decrypt({name:'AES-GCM',iv:iv},key||S.key,ct).then(function(p){return new Uint8Array(p);});}
 function streamBytes(u8,T){if(typeof T==='undefined')return Promise.resolve(null);var s=new Blob([u8]).stream().pipeThrough(new T('gzip'));return new Response(s).arrayBuffer().then(function(b){return new Uint8Array(b);});}
 function gz(u8){return streamBytes(u8,window.CompressionStream);}
 function gunz(u8){return streamBytes(u8,window.DecompressionStream);}
 /* objeto JS → {iv,ct,z} (Uint8Array) */
-function packObj(o){
+function packObj(o,key){
   var raw=TE.encode(JSON.stringify(o));
-  return gz(raw).catch(function(){return null;}).then(function(z){return encBytes(z||raw).then(function(e){return {iv:e.iv,ct:e.ct,z:z?1:0};});});
+  return gz(raw).catch(function(){return null;}).then(function(z){return encBytes(z||raw,key).then(function(e){return {iv:e.iv,ct:e.ct,z:z?1:0};});});
 }
 function unpackObj(iv,ct,z,key){
   return decBytes(iv,ct,key).then(function(p){return z?gunz(p):p;}).then(function(p){return JSON.parse(TD.decode(p));});
@@ -2043,6 +2043,7 @@ gi('tbMenu').addEventListener('click',function(){
     '<button class="btn bg" data-act="menu-imp">📥 Importar cópia</button>'+
     '<button class="btn bg" data-act="menu-inst">📲 Instalar no telemóvel</button>'+
     '<button class="btn bg" data-act="menu-juntar">🔗 Juntar dados de outro PIN</button>'+
+    '<button class="btn bg" data-act="menu-mover">🔑 Mover tudo para outro PIN</button>'+
     '<button class="btn bd" data-act="menu-sair">🚪 Sair deste dispositivo</button></div>');
 });
 ACT['menu-who']=function(a){S.who=a.value;gi('tbWho').textContent=S.who;try{var s=JSON.parse(localStorage.getItem(SESS_K)||'null');if(s){s.who=S.who;localStorage.setItem(SESS_K,JSON.stringify(s));}}catch(e){}rerender();};
@@ -2135,6 +2136,66 @@ ACT['juntar-ok']=function(a){
     return Promise.all(dels).then(function(){return n;});
   }).then(function(n){
     closeModal(2);closeModal(1);rerender();toast('✅ '+n+' registos do outro PIN juntados a este espaço','success');
+  }).catch(function(e){msg('⚠️ '+(e&&e.message||e));a.disabled=false;});
+};
+
+/* ---------- mover este espaço para outro PIN (junta com o que lá estiver) ---------- */
+ACT['menu-mover']=function(){
+  openModal('<div class="md-h"><h2>🔑 Mover tudo para outro PIN</h2><button class="ic" data-close>✕</button></div>'+
+    '<div class="sm" style="margin-bottom:12px">Passa <b>todos os dados deste espaço</b> (fotos e PDFs incluídos) para o espaço do PIN que escreveres. Se esse espaço já tiver dados, junta os dois. No fim, este aparelho passa a usar o novo PIN e o espaço atual é apagado.</div>'+
+    fl('Novo PIN','<input type="text" id="mvPin" autocapitalize="off" autocorrect="off" spellcheck="false" style="font-size:20px;letter-spacing:3px;text-align:center">')+
+    '<div id="mvMsg" class="sm" style="min-height:18px;color:var(--g)"></div>'+
+    '<div class="md-f"><button class="btn bg" data-close>Cancelar</button><button class="btn bp" data-act="mover-ok">Mover</button></div>',{layer:2});
+};
+function putFileTo(u8,r,ns,key){
+  return encBytes(u8,key).then(function(e){
+    var n=Math.max(1,Math.ceil(e.ct.length/CHUNK)),ps=[],fid=gid();
+    for(var i=0;i<n;i++){var doc={i:i,n:n,d:fsBlob(e.ct.subarray(i*CHUNK,(i+1)*CHUNK))};if(i===0){doc.iv=fsBlob(e.iv);doc.type=r.type||'';doc.size=u8.length;}ps.push(db().collection(COL).doc(PFX+ns+'__f_'+fid+'_'+i).set(doc));}
+    return Promise.all(ps).then(function(){return {fid:fid,n:n,name:r.name,type:r.type||'',size:u8.length};});
+  });
+}
+ACT['mover-ok']=function(a){
+  var pin=gi('mvPin').value.trim(),msg=function(t){gi('mvMsg').textContent=t;};
+  if(pin.length<6){msg('O PIN tem de ter pelo menos 6 carateres.');return;}
+  if(!confirm('Mover todos os dados para o PIN «'+pin+'»?\n\nDepois disto, todos os aparelhos têm de usar este PIN.'))return;
+  a.disabled=true;msg('🔐 A preparar…');
+  var nNs,nKey,tRev=0,tData=emptyD(),tBks=[],oldNs=S.ns,oldBks=[],copia=JSON.parse(JSON.stringify(D)),refs={},map={};
+  Promise.all([sha256hex('kika-ar-v1|ns|'+pin),deriveKey(pin)]).then(function(r){
+    nNs=r[0].slice(0,32);nKey=r[1];if(nNs===S.ns)throw new Error('Já estás a usar esse PIN.');
+    return Promise.all([db().collection(COL).doc(PFX+nNs).get(),mainRef().get()]);
+  }).then(function(sn){
+    if(sn[1].exists)oldBks=sn[1].data().bks||[];
+    if(!sn[0].exists)return;var d=sn[0].data();tRev=d.rev||0;tBks=d.bks||[];
+    return unpackObj(u8Of(d.iv),u8Of(d.ct),d.z,nKey).then(function(x){tData=fixD(x);});
+  }).then(function(){
+    ARR_KEYS.forEach(function(k){copia[k].forEach(function(x){fileRefsOf(x).forEach(function(f){refs[f.fid]=f;});});});
+    var ids=Object.keys(refs),i=0;msg('📎 A copiar ficheiros: 0 de '+ids.length);
+    return ids.reduce(function(p,fid){return p.then(function(){
+      return getFile(refs[fid]).then(function(b){return b.arrayBuffer();}).then(function(ab){return putFileTo(new Uint8Array(ab),refs[fid],nNs,nKey);})
+        .then(function(nr){map[fid]=nr;},function(e){console.warn('ficheiro',fid,e);})
+        .then(function(){i++;msg('📎 A copiar ficheiros: '+i+' de '+ids.length);});
+    });},Promise.resolve());
+  }).then(function(){
+    (function walk(v){if(!v||typeof v!=='object')return;for(var k in v){if(!v.hasOwnProperty(k))continue;var x=v[k];if(x&&typeof x==='object'&&x.fid&&map[x.fid])v[k]=map[x.fid];else walk(x);}})(copia);
+    var merged=mergeD(copia,tData);msg('💾 A gravar no novo PIN…');
+    return packObj(merged,nKey).then(function(p){
+      var rev=tRev+1;
+      return db().collection(COL).doc(PFX+nNs).set({rev:rev,ts:Date.now(),disp:S.who,v:APP_V,iv:fsBlob(p.iv),ct:fsBlob(p.ct),z:p.z,bkDia:lisbonDay(),bks:tBks}).then(function(){return {merged:merged,rev:rev};});
+    });
+  }).then(function(r){
+    msg('🧹 A apagar o espaço antigo…');
+    if(S.unsub){S.unsub();S.unsub=null;}
+    var dels=[mainRef().delete()];
+    oldBks.forEach(function(d){dels.push(bkRef(d).delete());});
+    Object.keys(refs).forEach(function(fid){if(map[fid])for(var j=0;j<(refs[fid].n||1);j++)dels.push(fileRef(fid,j).delete());});
+    return Promise.all(dels.map(function(p){return p.catch(function(){});})).then(function(){return r;});
+  }).then(function(r){
+    try{localStorage.removeItem('kika-ar-cache-'+oldNs);}catch(e){}
+    S.ns=nNs;S.key=nKey;D=fixD(r.merged);S.baseRev=r.rev;S.pending=false;S.exists=true;FCACHE={};
+    return exportKey(nKey).then(function(k){localStorage.setItem(SESS_K,JSON.stringify({ns:S.ns,k:k,who:S.who}));});
+  }).then(function(){
+    saveCache();listen();closeModal(2);closeModal(1);rerender();syncLabel();
+    toast('✅ Tudo movido. Código do espaço: '+S.ns.slice(0,6).toUpperCase(),'success');
   }).catch(function(e){msg('⚠️ '+(e&&e.message||e));a.disabled=false;});
 };
 
