@@ -13,9 +13,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{--d:#0a1628;--m:#0d2240;--s:#103460;--a:#00c2ff;--g:#f5c842;--w:#f0f6ff;--wd:rgba(240,246,255,.62);--wf:rgba(240,246,255,.07);--r:#ff4f6d;--gr:#00e5a0;--p:#b48cff;--o:#ffa24c;--b:rgba(0,194,255,.16);--rad:14px}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -261,6 +259,8 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
 <div class="mo" id="mo2"><div class="md" id="md2"></div></div>
 <div id="toasts"></div>
 <input type="file" id="fileIn" class="hid">
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
 <script>
 /* ═══════════ Leitura de PDFs (funções puras: linhas → dados) ═══════════ */
 /* agrupa itens do pdf.js em linhas; cada linha tem t (texto), cells (separadas por espaços largos) e tok (blocos com x) */
@@ -568,7 +568,7 @@ function u8Of(v){if(!v)return null;if(v instanceof Uint8Array)return v;if(typeof
 /* ---------- Firestore ---------- */
 function db(){
   if(S.db)return S.db;
-  if(typeof firebase==='undefined')throw new Error('sem firebase');
+  if(typeof firebase==='undefined')throw new Error('A biblioteca da base de dados não carregou (rede lenta ou bloqueada). Recarrega a página.');
   if(!firebase.apps.length)firebase.initializeApp(FB_CONFIG);
   S.db=firebase.firestore();
   try{S.db.settings({experimentalAutoDetectLongPolling:true,merge:true});}catch(e){console.warn('settings',e);}
