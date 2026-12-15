@@ -219,7 +219,7 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
     <div class="lg-t">KIKA <span style="color:var(--a)">·</span> Alto Rendimento</div>
     <div class="lg-club">FOCA – Clube de Natação de Felgueiras</div>
     <div class="lg-st">Competições · Ciclo · Suplementação · Nutrição</div>
-    <input id="lgPin" type="password" autocomplete="current-password" placeholder="PIN" maxlength="32">
+    <div style="position:relative"><input id="lgPin" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="PIN" maxlength="32"><button type="button" id="lgEye" class="ic" style="position:absolute;right:8px;top:12px;font-size:20px" title="Mostrar PIN">👁️</button></div>
     <div class="lg-who">
       <label><input type="radio" name="lgWho" value="Simão" checked> Simão</label>
       <label><input type="radio" name="lgWho" value="Kika"> Kika</label>
@@ -1993,7 +1993,7 @@ function doLogin(){
       return unpackObj(u8Of(d.iv),u8Of(d.ct),d.z).then(function(data){return {data:data,rev:d.rev||0};});
     }
     if(pin.length<6){throw new Error('Não existe nenhum espaço com este PIN. Para criar um novo, usa um PIN com 6 ou mais carateres.');}
-    if(!confirm('Não existe nenhum espaço com este PIN.\n\nCriar um espaço novo?\n(Se te enganaste no PIN, carrega em Cancelar.)'))throw new Error('Cancelado.');
+    if(!confirm('⚠️ Não existe nenhum espaço com este PIN.\n\nSe já usas a app noutro aparelho, carrega em CANCELAR e confirma o PIN (maiúsculas/minúsculas contam!) com o botão 👁️.\n\nCriar um espaço NOVO e vazio?'))throw new Error('Cancelado.');
     return {data:emptyD(),rev:0,novo:true};
   }).then(function(r){
     var p=rem?exportKey(S.key).then(function(k){localStorage.setItem(SESS_K,JSON.stringify({ns:S.ns,k:k,who:S.who}));}):Promise.resolve();
@@ -2007,6 +2007,7 @@ function doLogin(){
   }).then(function(){gi('lgGo').disabled=false;});
 }
 gi('lgGo').addEventListener('click',doLogin);
+gi('lgEye').addEventListener('click',function(){var i=gi('lgPin');i.type=i.type==='password'?'text':'password';});
 gi('lgPin').addEventListener('keydown',function(e){if(e.key==='Enter')doLogin();});
 function boot(){
   var s=null;try{s=JSON.parse(localStorage.getItem(SESS_K)||'null');}catch(e){}
