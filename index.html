@@ -548,7 +548,7 @@ function deriveKey(pin){
 function importKey(raw){return crypto.subtle.importKey('raw',unb64(raw),{name:'AES-GCM'},true,['encrypt','decrypt']);}
 function exportKey(k){return crypto.subtle.exportKey('raw',k).then(function(r){return b64(new Uint8Array(r));});}
 function encBytes(u8){var iv=crypto.getRandomValues(new Uint8Array(12));return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},S.key,u8).then(function(ct){return {iv:iv,ct:new Uint8Array(ct)};});}
-function decBytes(iv,ct){return crypto.subtle.decrypt({name:'AES-GCM',iv:iv},S.key,ct).then(function(p){return new Uint8Array(p);});}
+function decBytes(iv,ct,key){return crypto.subtle.decrypt({name:'AES-GCM',iv:iv},key||S.key,ct).then(function(p){return new Uint8Array(p);});}
 function streamBytes(u8,T){if(typeof T==='undefined')return Promise.resolve(null);var s=new Blob([u8]).stream().pipeThrough(new T('gzip'));return new Response(s).arrayBuffer().then(function(b){return new Uint8Array(b);});}
 function gz(u8){return streamBytes(u8,window.CompressionStream);}
 function gunz(u8){return streamBytes(u8,window.DecompressionStream);}
@@ -557,8 +557,8 @@ function packObj(o){
   var raw=TE.encode(JSON.stringify(o));
   return gz(raw).catch(function(){return null;}).then(function(z){return encBytes(z||raw).then(function(e){return {iv:e.iv,ct:e.ct,z:z?1:0};});});
 }
-function unpackObj(iv,ct,z){
-  return decBytes(iv,ct).then(function(p){return z?gunz(p):p;}).then(function(p){return JSON.parse(TD.decode(p));});
+function unpackObj(iv,ct,z,key){
+  return decBytes(iv,ct,key).then(function(p){return z?gunz(p):p;}).then(function(p){return JSON.parse(TD.decode(p));});
 }
 function fsBlob(u8){return firebase.firestore.Blob.fromUint8Array(u8);}
 function u8Of(v){if(!v)return null;if(v instanceof Uint8Array)return v;if(typeof v==='string')return unb64(v);if(v.toUint8Array)return v.toUint8Array();return null;}
@@ -623,6 +623,7 @@ function flush(){
     changed=false;
     return t.get(ref).then(function(snap){
       var ex=snap.exists,rd=ex?snap.data():null,remRev=ex?(rd.rev||0):0;
+      if(!ex&&S.baseRev>0){var er=new Error('removido');er.removido=true;throw er;}
       var step=Promise.resolve();
       if(ex&&remRev!==S.baseRev){
         step=unpackObj(u8Of(rd.iv),u8Of(rd.ct),rd.z).then(function(rem){D=mergeD(D,rem);changed=true;});
@@ -645,6 +646,7 @@ function flush(){
     saveCache();syncLabel();
     if(changed)rerender();
   }).catch(function(e){
+    if(e&&e.removido){S.writing=false;espacoRemovido();return;}
     console.warn('flush',e);S.writing=false;setSync('err',navigator.onLine?'⚠️ por gravar':'📴 offline');
     clearTimeout(S.retry);S.retry=setTimeout(flush,20000);
   });
@@ -656,7 +658,8 @@ document.addEventListener('visibilitychange',function(){if(document.visibilitySt
 function listen(){
   if(S.unsub)S.unsub();
   S.unsub=mainRef().onSnapshot(function(snap){
-    if(!snap.exists||snap.metadata&&snap.metadata.hasPendingWrites)return;
+    if(!snap.exists){if(S.baseRev>0&&!S.writing)espacoRemovido();return;}
+    if(snap.metadata&&snap.metadata.hasPendingWrites)return;
     var rd=snap.data();if(S.writing||rd.rev==null||rd.rev===S.baseRev)return;
     if(S.baseRev!=null&&rd.rev<S.baseRev)return;
     unpackObj(u8Of(rd.iv),u8Of(rd.ct),rd.z).then(function(rem){
@@ -2012,7 +2015,7 @@ function boot(){
   importKey(s.k).then(function(k){S.key=k;return loadCache();}).then(function(c){
     if(c){D=fixD(c.d);S.baseRev=null;showApp();if(c.pend)S.pending=true;setSync('pend','⏳ a ligar');}
     return loadFB().then(function(){return mainRef().get();}).then(function(snap){
-      if(!snap.exists){S.baseRev=0;if(!c)showApp();if(S.pending)flush();listen();return;}
+      if(!snap.exists){if(c&&c.rev>0){espacoRemovido();return;}S.baseRev=0;if(!c)showApp();if(S.pending)flush();listen();return;}
       var d=snap.data();
       return unpackObj(u8Of(d.iv),u8Of(d.ct),d.z).then(function(rem){
         D=c?mergeD(D,rem):fixD(rem);S.baseRev=d.rev||0;S.exists=true;
@@ -2037,6 +2040,7 @@ gi('tbMenu').addEventListener('click',function(){
     '<button class="btn bg" data-act="menu-exp">📤 Exportar cópia (ficheiro)</button>'+
     '<button class="btn bg" data-act="menu-imp">📥 Importar cópia</button>'+
     '<button class="btn bg" data-act="menu-inst">📲 Instalar no telemóvel</button>'+
+    '<button class="btn bg" data-act="menu-juntar">🔗 Juntar dados de outro PIN</button>'+
     '<button class="btn bd" data-act="menu-sair">🚪 Sair deste dispositivo</button></div>');
 });
 ACT['menu-who']=function(a){S.who=a.value;gi('tbWho').textContent=S.who;try{var s=JSON.parse(localStorage.getItem(SESS_K)||'null');if(s){s.who=S.who;localStorage.setItem(SESS_K,JSON.stringify(s));}}catch(e){}rerender();};
@@ -2073,6 +2077,63 @@ ACT['bk-rest']=function(a){
     else{var o=fixD(old);ARR_KEYS.forEach(function(k){o[k].forEach(function(x){if(!byId(k,x.id)){x.upd=now;D[k].push(x);delete D.del[x.id];}});});}
     save();closeModal(2);closeModal(1);rerender();toast('Cópia restaurada','success');
   }).catch(function(e){toast('Erro: '+e.message,'error');});
+};
+
+/* o espaço deixou de existir (foi juntado a outro PIN): voltar ao login */
+var _remov=false;
+function espacoRemovido(){
+  if(_remov)return;_remov=true;
+  try{localStorage.removeItem(SESS_K);localStorage.removeItem(cacheKey());}catch(e){}
+  alert('Este espaço foi juntado a outro PIN.\n\nEntra outra vez com o PIN que o Simão te deu — os teus dados já lá estão.');
+  location.hash='';location.reload();
+}
+/* ---------- juntar outro espaço (outro PIN) a este ---------- */
+ACT['menu-juntar']=function(){
+  openModal('<div class="md-h"><h2>🔗 Juntar dados de outro PIN</h2><button class="ic" data-close>✕</button></div>'+
+    '<div class="sm" style="margin-bottom:12px">Se alguém entrou com um PIN diferente, os dados ficaram num espaço separado. Escreve aqui <b>esse outro PIN</b>: tudo o que lá está (incluindo fotos e PDFs) passa para este espaço. Nada do que está aqui é apagado.</div>'+
+    fl('PIN do outro espaço','<input type="password" id="jnPin" autocomplete="off" style="font-size:20px;letter-spacing:4px;text-align:center">')+
+    '<label class="chk"><input type="checkbox" id="jnDel" checked> Depois de juntar, apagar o outro espaço (para ninguém voltar a entrar nele por engano)</label>'+
+    '<div id="jnMsg" class="sm" style="min-height:18px;color:var(--g)"></div>'+
+    '<div class="md-f"><button class="btn bg" data-close>Cancelar</button><button class="btn bp" data-act="juntar-ok">Juntar</button></div>',{layer:2});
+};
+ACT['juntar-ok']=function(a){
+  var pin=gi('jnPin').value.trim(),del=gi('jnDel').checked,msg=function(t){gi('jnMsg').textContent=t;};
+  if(!pin){msg('Escreve o PIN.');return;}
+  a.disabled=true;msg('🔐 A abrir o outro espaço…');
+  var oNs,oKey,oSnap,oData,oRefs={};
+  Promise.all([sha256hex('kika-ar-v1|ns|'+pin),deriveKey(pin)]).then(function(r){
+    oNs=r[0].slice(0,32);oKey=r[1];
+    if(oNs===S.ns)throw new Error('Esse é o PIN deste espaço.');
+    return db().collection(COL).doc(PFX+oNs).get();
+  }).then(function(snap){
+    if(!snap.exists)throw new Error('Não existe nenhum espaço com esse PIN.');
+    oSnap=snap.data();return unpackObj(u8Of(oSnap.iv),u8Of(oSnap.ct),oSnap.z,oKey);
+  }).then(function(od){
+    oData=fixD(od);
+    var refs=oRefs;ARR_KEYS.forEach(function(k){oData[k].forEach(function(x){fileRefsOf(x).forEach(function(f){refs[f.fid]=f;});});});
+    var ids=Object.keys(refs),map={},i=0;
+    msg('📎 A copiar ficheiros: 0 de '+ids.length);
+    return ids.reduce(function(p,fid){return p.then(function(){
+      var r=refs[fid],ps=[];for(var j=0;j<(r.n||1);j++)ps.push(db().collection(COL).doc(PFX+oNs+'__f_'+fid+'_'+j).get());
+      return Promise.all(ps).then(function(sn){
+        if(!sn[0].exists)return;var d0=sn[0].data(),parts=sn.map(function(x){return u8Of(x.data().d);}),tot=0;parts.forEach(function(q){tot+=q.length;});
+        var ct=new Uint8Array(tot),o=0;parts.forEach(function(q){ct.set(q,o);o+=q.length;});
+        return decBytes(u8Of(d0.iv),ct,oKey).then(function(pl){return putFile(pl,r.name,r.type||d0.type);}).then(function(nr){map[fid]=nr;});
+      }).then(function(){i++;msg('📎 A copiar ficheiros: '+i+' de '+ids.length);});
+    });},Promise.resolve()).then(function(){return map;});
+  }).then(function(map){
+    (function walk(v){if(!v||typeof v!=='object')return;for(var k in v){if(!v.hasOwnProperty(k))continue;var x=v[k];if(x&&typeof x==='object'&&x.fid&&map[x.fid])v[k]=map[x.fid];else walk(x);}})(oData);
+    var n=0;ARR_KEYS.forEach(function(k){n+=oData[k].length;});
+    D=mergeD(D,oData);save();
+    msg('✅ Juntados '+n+' registos.');
+    if(!del)return n;
+    var dels=[db().collection(COL).doc(PFX+oNs).delete()];
+    (oSnap.bks||[]).forEach(function(d){dels.push(db().collection(COL).doc(PFX+oNs+'__bk_'+d).delete());});
+    Object.keys(oRefs).forEach(function(fid){for(var j=0;j<(oRefs[fid].n||1);j++)dels.push(db().collection(COL).doc(PFX+oNs+'__f_'+fid+'_'+j).delete());});
+    return Promise.all(dels).then(function(){return n;});
+  }).then(function(n){
+    closeModal(2);closeModal(1);rerender();toast('✅ '+n+' registos do outro PIN juntados a este espaço','success');
+  }).catch(function(e){msg('⚠️ '+(e&&e.message||e));a.disabled=false;});
 };
 
 /* ---------- arranque ---------- */
