@@ -2032,6 +2032,7 @@ function boot2(){loadFB().then(function(){return mainRef().get();}).then(functio
 /* ---------- menu ---------- */
 gi('tbMenu').addEventListener('click',function(){
   openModal('<div class="md-h"><h2>⚙️ Menu</h2><button class="ic" data-close>✕</button></div>'+
+    '<div class="cd" style="background:var(--d);text-align:center;margin-bottom:12px"><div class="xs mut">Código do espaço (tem de ser igual em todos os aparelhos)</div><div style="font-size:24px;font-weight:800;letter-spacing:3px;color:var(--a)">'+esc((S.ns||'').slice(0,6).toUpperCase())+'</div><div class="xs mut">'+D.comps.length+' competições · '+D.supl.length+' suplementos · '+D.ciclo.length+' dias de ciclo · '+D.aval.length+' avaliações</div></div>'+
     '<div class="sm mut" style="margin-bottom:12px">Sincronização: '+esc(S.status)+(S.lastSync?' · '+ago(S.lastSync):'')+' · versão '+APP_V+'</div>'+
     fl('Quem está a usar este dispositivo','<select data-chg="menu-who">'+optHTML(['Simão','Kika'],S.who)+'</select>')+
     '<div style="display:flex;flex-direction:column;gap:8px;margin-top:6px">'+
