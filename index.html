@@ -457,7 +457,7 @@ var LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAADICAYAAACtWK6eAA
 var COL = 'seasons';           // mesma coleção da FOCA (as regras já a permitem)
 var PFX = 'kikaar_';           // prefixo dos documentos desta app
 var CHUNK = 900000;            // bytes por documento de ficheiro
-var ARR_KEYS = ['comps','objetivos','consultas','ciclo','supl','meds','protocolos','aval','planos'];
+var ARR_KEYS = ['comps','objetivos','consultas','ciclo','supl','meds','protocolos','aval','planos','peso'];
 
 /* ---------- utilitários ---------- */
 function gi(id){return document.getElementById(id);}
@@ -503,7 +503,7 @@ function provaKey(dist,estilo){return dist+'|'+estilo;}
 
 /* ---------- estado ---------- */
 var D=emptyD();
-function emptyD(){return {comps:[],objetivos:[],consultas:[],ciclo:[],supl:[],meds:[],protocolos:[],aval:[],planos:[],cfg:{upd:0},del:{}};}
+function emptyD(){return {comps:[],objetivos:[],consultas:[],ciclo:[],supl:[],meds:[],protocolos:[],aval:[],planos:[],peso:[],cfg:{upd:0},del:{}};}
 function fixD(x){x=x||{};ARR_KEYS.forEach(function(k){if(!Array.isArray(x[k]))x[k]=[];});if(!x.cfg)x.cfg={upd:0};if(!x.del)x.del={};return x;}
 var S={ns:null,key:null,who:'Simão',baseRev:null,pending:false,writing:false,again:false,unsub:null,lastSync:0,status:'—',retry:null,db:null,exists:false};
 
@@ -1759,8 +1759,8 @@ var NUT_KPI=[['peso|kg','Peso'],['massa gorda|%','Massa gorda'],['massa isenta d
 
 PAGES.nutri=function(){
   var s=CUR.sub.nutri;
-  var h='<div class="pg-h"><h1>🥗 Nutrição</h1></div><div class="subtabs">'+[['aval','📏 Avaliações'],['plano','🍽️ Plano alimentar']].map(function(x){return '<button data-act="sub" data-pg="nutri" data-sub="'+x[0]+'" class="'+(s===x[0]?'on':'')+'">'+x[1]+'</button>';}).join('')+'</div>';
-  return h+(s==='plano'?rPlano():rAval());
+  var h='<div class="pg-h"><h1>🥗 Nutrição</h1></div><div class="subtabs">'+[['aval','📏 Avaliações'],['plano','🍽️ Plano alimentar'],['peso','⚖️ Controlo peso']].map(function(x){return '<button data-act="sub" data-pg="nutri" data-sub="'+x[0]+'" class="'+(s===x[0]?'on':'')+'">'+x[1]+'</button>';}).join('')+'</div>';
+  return h+(s==='plano'?rPlano():s==='peso'?rPeso():rAval());
 };
 
 /* ---------- avaliações ---------- */
@@ -1788,16 +1788,29 @@ function rAval(){
   h+='</tbody></table></div><div class="xs mut" style="margin-top:6px">Toca numa data para ver o PDF, editar ou apagar essa avaliação.</div></div>';
   return h;
 }
-function lineChart(pts){
-  if(pts.length<1)return '<div class="empty sm">Sem valores.</div>';
-  var W=640,H=190,pl=48,pr=14,pt=18,pb=26;
+function lineChart(pts,o){
+  o=o||{};if(pts.length<1)return '<div class="empty sm">Sem valores.</div>';
+  var col=o.color||'#00c2ff',txt=o.print?'#1a1a1a':'#f0f6ff',grid=o.print?'#e3e3e3':'rgba(240,246,255,.08)',axis=o.print?'#555':'';
+  var W=640,H=o.h||190,pl=48,pr=16,pt=20,pb=26;
+  function tx(p){return p.x!=null?p.x:parseISO(p.d).getTime();}
+  pts=pts.slice().sort(function(a,b){return tx(a)-tx(b);});
   var vs=pts.map(function(p){return p.v;}),mn=Math.min.apply(null,vs),mx=Math.max.apply(null,vs);if(mn===mx){mn-=1;mx+=1;}var pad_=(mx-mn)*.2;mn-=pad_;mx+=pad_;
-  var t0=parseISO(pts[0].d).getTime(),t1=parseISO(pts[pts.length-1].d).getTime();if(t0===t1){t0-=864e5*15;t1+=864e5*15;}
-  function X(d){return pl+(parseISO(d).getTime()-t0)/(t1-t0)*(W-pl-pr);}function Y(v){return pt+(mx-v)/(mx-mn)*(H-pt-pb);}
-  var g='';for(var i=0;i<=3;i++){var v=mn+(mx-mn)*i/3,y=Y(v);g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="rgba(240,246,255,.08)"/><text x="'+(pl-6)+'" y="'+(y+3)+'" text-anchor="end">'+fnum(Math.round(v*10)/10)+'</text>';}
-  var path=pts.map(function(p,i){return (i?'L':'M')+X(p.d).toFixed(1)+' '+Y(p.v).toFixed(1);}).join(' ');
-  var dots=pts.map(function(p){return '<circle cx="'+X(p.d)+'" cy="'+Y(p.v)+'" r="4" fill="#00c2ff"/><text x="'+X(p.d)+'" y="'+(Y(p.v)-9)+'" text-anchor="middle" style="fill:#f0f6ff;font-weight:700">'+fnum(p.v)+'</text><text x="'+X(p.d)+'" y="'+(H-8)+'" text-anchor="middle">'+fdShort(p.d)+'</text>';}).join('');
-  return '<svg class="chart" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" style="height:auto;aspect-ratio:'+W+'/'+H+'">'+g+'<path d="'+path+'" fill="none" stroke="#00c2ff" stroke-width="2.5"/>'+dots+'</svg>';
+  var t0=tx(pts[0]),t1=tx(pts[pts.length-1]);if(t0===t1){t0-=864e5*15;t1+=864e5*15;}
+  function X(p){return pl+(tx(p)-t0)/(t1-t0)*(W-pl-pr);}function Y(v){return pt+(mx-v)/(mx-mn)*(H-pt-pb);}
+  var dec=o.dec==null?1:o.dec;
+  var g='';for(var i=0;i<=3;i++){var v=mn+(mx-mn)*i/3,y=Y(v);g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="'+grid+'"/><text x="'+(pl-6)+'" y="'+(y+3)+'" text-anchor="end"'+(axis?' style="fill:'+axis+'"':'')+'>'+fnum(Math.round(v*Math.pow(10,dec))/Math.pow(10,dec))+'</text>';}
+  var path=pts.map(function(p,i){return (i?'L':'M')+X(p).toFixed(1)+' '+Y(p.v).toFixed(1);}).join(' ');
+  var many=pts.length>10,imin=0,imax=0;pts.forEach(function(p,i){if(p.v<pts[imin].v)imin=i;if(p.v>pts[imax].v)imax=i;});
+  var show=function(i){return !many||i===0||i===pts.length-1||i===imin||i===imax;};
+  var dots=pts.map(function(p,i){return '<circle cx="'+X(p).toFixed(1)+'" cy="'+Y(p.v).toFixed(1)+'" r="'+(many?3:4)+'" fill="'+col+'"/>'+(show(i)?'<text x="'+X(p).toFixed(1)+'" y="'+(Y(p.v)-9).toFixed(1)+'" text-anchor="middle" style="fill:'+txt+';font-weight:700">'+(o.dec!=null?fnum((+p.v).toFixed(o.dec)):fnum(p.v))+'</text>':'');}).join('');
+  // datas no eixo: no máximo ~6
+  var nl=Math.min(6,pts.length),xl='',used={};
+  for(var k=0;k<nl;k++){var idx=nl===1?0:Math.round(k*(pts.length-1)/(nl-1));if(used[idx])continue;used[idx]=1;var p=pts[idx];xl+='<text x="'+X(p).toFixed(1)+'" y="'+(H-8)+'" text-anchor="'+(idx===0?'start':idx===pts.length-1?'end':'middle')+'"'+(axis?' style="fill:'+axis+'"':'')+'>'+fdShort(p.d)+'</text>';}
+  // média móvel de 7 dias
+  var avg='';
+  if(o.avg&&pts.length>=5){var ap=pts.map(function(p){var w=pts.filter(function(q){return tx(q)<=tx(p)&&tx(p)-tx(q)<7*864e5;});return {x:tx(p),d:p.d,v:w.reduce(function(a,q){return a+q.v;},0)/w.length};});
+    avg='<path d="'+ap.map(function(p,i){return (i?'L':'M')+X(p).toFixed(1)+' '+Y(p.v).toFixed(1);}).join(' ')+'" fill="none" stroke="'+(o.print?'#F07818':'#f5c842')+'" stroke-width="2" stroke-dasharray="5 4"/>';}
+  return '<svg class="chart" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" style="height:auto;aspect-ratio:'+W+'/'+H+';width:100%;font-size:10px;font-family:inherit">'+g+avg+'<path d="'+path+'" fill="none" stroke="'+col+'" stroke-width="2.5"/>'+dots+xl+'</svg>';
 }
 ACT['nut-k']=function(a){CUR.nutK=a.value;rerender();};
 ACT['aval-import']=function(){
@@ -1946,6 +1959,141 @@ ACT['plano-guardar']=function(){
 };
 ACT['plano-apagar']=function(){if(!confirm('Apagar este plano alimentar?'))return;removeItem('planos',ED.id);CUR.planoId=null;closeModal();rerender();};
 
+/* ═══════════ Nutrição › Controlo peso ═══════════ */
+var PESO_CAMPOS=[
+  {k:'peso',l:'Peso',u:'kg'},{k:'imc',l:'IMC',u:'kg/m²'},{k:'mgp',l:'Massa gorda',u:'%'},{k:'mgkg',l:'Massa gorda',u:'kg'},
+  {k:'mm',l:'Massa magra',u:'kg'},{k:'musc',l:'Massa muscular',u:'kg'},{k:'agua',l:'Água corporal',u:'%'},
+  {k:'visc',l:'Gordura visceral',u:'nível',dec:0},{k:'osso',l:'Massa óssea',u:'kg'},{k:'tmb',l:'Metabolismo basal',u:'kcal',dec:0}];
+var PESO_COR={peso:'#00c2ff',imc:'#b48cff',mgp:'#ff4f6d',mgkg:'#ff7a8f',mm:'#00e5a0',musc:'#2ed3b7',agua:'#5fa8ff',visc:'#ffa24c',osso:'#c9c9c9',tmb:'#f5c842'};
+var PESO_COR_P={peso:'#0A4C9A',imc:'#6a3fb5',mgp:'#c0392b',mgkg:'#c0392b',mm:'#0a7a3e',musc:'#0a7a3e',agua:'#1f6fd1',visc:'#F07818',osso:'#555',tmb:'#b8860b'};
+var PESO_MOM=[{v:'pa',l:'Antes do PA',h:7},{v:'manha',l:'Manhã',h:10},{v:'tarde',l:'Tarde',h:16},{v:'noite',l:'Noite',h:21}];
+var PESO_BAL=[{v:'casa',l:'Casa'},{v:'ginasio',l:'Ginásio'},{v:'outra',l:'Outra'}];
+function pfmt(v,c){if(v==null)return '';var d=c&&c.dec!=null?c.dec:1;return fnum((+v).toFixed(d));}
+function pcampo(k){return PESO_CAMPOS.filter(function(c){return c.k===k;})[0];}
+function pmom(v){return PESO_MOM.filter(function(m){return m.v===v;})[0]||{l:'',h:12};}
+function pbal(r){return r.balanca==='outra'?(r.balOutra||'Outra'):((PESO_BAL.filter(function(b){return b.v===r.balanca;})[0]||{}).l||'');}
+function pX(r){return parseISO(r.data).getTime()+pmom(r.momento).h*36e5;}
+/* altura: a definida aqui, senão a da última avaliação nutricional */
+function alturaM(){
+  var a=num(D.cfg&&D.cfg.altura);if(a)return a>3?a/100:a;
+  var as=avalsOrd().reverse();for(var i=0;i<as.length;i++){var m=(as[i].metricas||[]).filter(function(x){return /^altura/.test(normTxt(x.nome));})[0];if(m){var v=num(m.val);if(v)return v>3?v/100:v;}}
+  return null;
+}
+function pVal(r,k){
+  var v=num(r[k]);
+  if(v==null&&k==='imc'){var p=num(r.peso),h=alturaM();if(p&&h)v=Math.round(p/(h*h)*10)/10;}
+  return v;
+}
+function pesoOrd(){return D.peso.slice().sort(function(a,b){return pX(a)-pX(b);});}
+function pesoFiltrados(){
+  var f=CUR.pesoF||{per:'90',bal:'',mom:''},lim=f.per==='tudo'?'':addDays(todayISO(),-(+f.per));
+  return pesoOrd().filter(function(r){return (!lim||r.data>=lim)&&(!f.bal||pbal(r)===f.bal)&&(!f.mom||r.momento===f.mom);});
+}
+function pesoKPIs(rs){
+  var w=rs.filter(function(r){return num(r.peso)!=null;});if(!w.length)return null;
+  var last=w[w.length-1],lp=num(last.peso),hj=todayISO();
+  function antes(d){var lim=addDays(last.data,-d);var c=w.filter(function(r){return r.data<=lim;});return c.length?c[c.length-1]:null;}
+  var a7=antes(7),a30=antes(30);
+  var u7=w.filter(function(r){return r.data>addDays(hj,-7);}).map(function(r){return num(r.peso);});
+  return {last:last,lp:lp,imc:pVal(last,'imc'),d7:a7?lp-num(a7.peso):null,d30:a30?lp-num(a30.peso):null,m7:u7.length?u7.reduce(function(a,b){return a+b;},0)/u7.length:null,n:w.length};
+}
+function fdif1(d){if(d==null)return '—';var r=Math.round(d*10)/10;return (r>0?'+':r<0?'−':'±')+fnum(Math.abs(r).toFixed(1));}
+
+function rPeso(){
+  var all=pesoOrd();
+  var h='<div class="row" style="margin-bottom:12px"><span class="sm mut">Para comparar bem, usa sempre a mesma balança e o mesmo momento do dia (de preferência antes do pequeno-almoço).</span><span class="sp"></span>'+(all.length?rptBtn('rpt-peso'):'')+'<button class="btn bp" data-act="peso-novo">+ Registo</button></div>';
+  if(!all.length)return h+'<div class="cd empty">Ainda sem registos de peso.<br><br><button class="btn bp" data-act="peso-novo">+ Primeiro registo</button></div>';
+  var f=CUR.pesoF=CUR.pesoF||{per:'90',bal:'',mom:''};
+  var rs=pesoFiltrados(),K=pesoKPIs(all);
+  if(K)h+='<div class="cds" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-bottom:12px">'+
+    '<div class="cd" style="margin:0"><div class="xs mut">Último peso</div><div class="kpi">'+fnum(K.lp.toFixed(1))+'<span class="sm mut"> kg</span></div><div class="xs mut">'+fdShort(K.last.data)+' · '+esc(pmom(K.last.momento).l)+' · '+esc(pbal(K.last))+'</div></div>'+
+    '<div class="cd" style="margin:0"><div class="xs mut">Média 7 dias</div><div class="kpi">'+(K.m7!=null?fnum(K.m7.toFixed(1)):'—')+'<span class="sm mut"> kg</span></div></div>'+
+    '<div class="cd" style="margin:0"><div class="xs mut">Variação 7 dias</div><div class="kpi">'+fdif1(K.d7)+'<span class="sm mut"> kg</span></div></div>'+
+    '<div class="cd" style="margin:0"><div class="xs mut">Variação 30 dias</div><div class="kpi">'+fdif1(K.d30)+'<span class="sm mut"> kg</span></div></div>'+
+    (K.imc!=null?'<div class="cd" style="margin:0"><div class="xs mut">IMC</div><div class="kpi">'+fnum(K.imc.toFixed(1))+'</div>'+(num(K.last.imc)==null?'<div class="xs mut">calculado com '+fnum(alturaM())+' m</div>':'')+'</div>':'')+'</div>';
+  // filtros
+  var bals=[];all.forEach(function(r){var b=pbal(r);if(b&&bals.indexOf(b)<0)bals.push(b);});
+  h+='<div class="cd"><div class="row" style="gap:6px;margin-bottom:10px"><div class="chips">'+[['30','30 dias'],['90','90 dias'],['365','1 ano'],['tudo','Tudo']].map(function(x){return '<button class="chip'+(f.per===x[0]?' on':'')+'" data-act="peso-per" data-v="'+x[0]+'">'+x[1]+'</button>';}).join('')+'</div><span class="sp"></span>'+
+    '<select class="inp" style="width:auto" data-chg="peso-bal">'+optHTML(bals,f.bal,'Todas as balanças')+'</select><select class="inp" style="width:auto" data-chg="peso-mom">'+optHTML(PESO_MOM.map(function(m){return {v:m.v,l:m.l};}),f.mom,'Todos os momentos')+'</select></div>';
+  // escolha das medidas a mostrar
+  var temDados=PESO_CAMPOS.filter(function(c){return rs.some(function(r){return pVal(r,c.k)!=null;});});
+  var sel=(CUR.pesoK||['peso']).filter(function(k){return temDados.some(function(c){return c.k===k;});});if(!sel.length&&temDados.length)sel=[temDados[0].k];CUR.pesoK=sel;
+  h+='<div class="row" style="gap:6px;margin-bottom:6px"><span class="xs mut">Mostrar:</span>'+temDados.map(function(c){return '<button class="chip'+(sel.indexOf(c.k)>=0?' on':'')+'" data-act="peso-k" data-k="'+c.k+'">'+c.l+(c.u&&c.k!=='peso'&&c.k!=='imc'?' ('+c.u+')':'')+'</button>';}).join('')+'</div>';
+  if(rs.length<2)h+='<div class="empty sm">O gráfico aparece a partir de 2 registos'+(all.length>=2?' com estes filtros':'')+'.</div>';
+  else sel.forEach(function(k){
+    var c=pcampo(k),pts=rs.map(function(r){var v=pVal(r,k);return v==null?null:{x:pX(r),d:r.data,v:v};}).filter(Boolean);
+    if(pts.length<2){h+='<div class="sm mut" style="margin:10px 0">'+c.l+': só '+pts.length+' registo — faltam mais para o gráfico.</div>';return;}
+    var d=pts[pts.length-1].v-pts[0].v;
+    h+='<div style="margin-top:12px"><div class="row"><span class="b" style="color:'+PESO_COR[k]+'">● '+c.l+' <span class="mut sm">('+c.u+')</span></span><span class="sp"></span><span class="sm mut">'+fdShort(pts[0].d)+' → '+fdShort(pts[pts.length-1].d)+': <b style="color:var(--w)">'+fdif1(d)+' '+c.u+'</b></span></div>'+
+      lineChart(pts,{color:PESO_COR[k],avg:k==='peso',dec:c.dec==null?1:c.dec,h:k==='peso'?210:160})+(k==='peso'&&pts.length>=5?'<div class="xs mut">— — média dos últimos 7 dias</div>':'')+'</div>';
+  });
+  h+='</div>';
+  // registos
+  var cols=PESO_CAMPOS.filter(function(c){return all.some(function(r){return pVal(r,c.k)!=null;});});
+  h+='<div class="cd"><h3>📋 Registos <span class="sm mut" style="font-weight:400">('+rs.length+(rs.length!==all.length?' de '+all.length:'')+')</span></h3><div class="tw"><table class="t"><thead><tr><th>Data</th><th>Momento</th><th>Balança</th>'+cols.map(function(c){return '<th class="n">'+c.l+'<br><span class="xs">'+c.u+'</span></th>';}).join('')+'<th></th></tr></thead><tbody>'+
+    rs.slice().reverse().map(function(r){return '<tr class="click" data-act="peso-editar" data-id="'+r.id+'"><td>'+fdDow(r.data)+'</td><td class="sm">'+esc(pmom(r.momento).l)+'</td><td class="sm">'+esc(pbal(r))+'</td>'+cols.map(function(c){var v=pVal(r,c.k),calc=c.k==='imc'&&num(r.imc)==null&&v!=null;return '<td class="n'+(c.k==='peso'?' b':'')+'">'+(v!=null?pfmt(v,c)+(calc?'<span class="xs mut">*</span>':''):'')+'</td>';}).join('')+'<td class="sm mut">'+(r.notas?'📝':'')+'</td></tr>';}).join('')+'</tbody></table></div>'+
+    (cols.some(function(c){return c.k==='imc';})&&all.some(function(r){return num(r.imc)==null;})?'<div class="xs mut" style="margin-top:6px">* IMC calculado com a altura de '+fnum(alturaM())+' m.</div>':'')+'</div>';
+  return h;
+}
+ACT['peso-per']=function(a){CUR.pesoF.per=a.dataset.v;rerender();};
+ACT['peso-bal']=function(a){CUR.pesoF.bal=a.value;rerender();};
+ACT['peso-mom']=function(a){CUR.pesoF.mom=a.value;rerender();};
+ACT['peso-k']=function(a){var k=a.dataset.k,s=CUR.pesoK||['peso'];if(s.indexOf(k)>=0){if(s.length>1)s=s.filter(function(x){return x!==k;});}else s=s.concat([k]);CUR.pesoK=s;rerender();};
+
+/* ---------- registo ---------- */
+var PESO_LS='kika-ar-peso-ult';
+ACT['peso-novo']=function(){
+  var u={};try{u=JSON.parse(localStorage.getItem(PESO_LS)||'{}');}catch(e){}
+  var hr=new Date().getHours(),mom=u.momento||(hr<9?'pa':hr<13?'manha':hr<19?'tarde':'noite');
+  pesoEditor({id:gid(),data:todayISO(),momento:mom,balanca:u.balanca||'casa',balOutra:u.balOutra||'',notas:''});
+};
+ACT['peso-editar']=function(a){pesoEditor(JSON.parse(JSON.stringify(byId('peso',a.dataset.id))));};
+ACT['chip1']=function(a){a.parentNode.querySelectorAll('.chip').forEach(function(c){c.classList.toggle('on',c===a);});};
+function pesoEditor(r){
+  ED=r;var novo=!byId('peso',r.id),h=alturaM();
+  var extra=PESO_CAMPOS.slice(1).some(function(c){return num(r[c.k])!=null;});
+  openModal('<div class="md-h"><h2>⚖️ '+(novo?'Novo registo de peso':'Registo de peso')+'</h2><button class="ic" data-close>✕</button></div>'+
+    fl('Data',inp('data',r.data,'type="date"'))+
+    '<div class="fl"><span>Momento</span><div class="chips" data-f="momento">'+PESO_MOM.map(function(m){return '<button type="button" class="chip'+(r.momento===m.v?' on':'')+'" data-act="chip1" data-v="'+m.v+'">'+m.l+'</button>';}).join('')+'</div></div>'+
+    '<div class="grid2">'+fl('Balança','<select data-f="balanca" data-chg="peso-balsel">'+optHTML(PESO_BAL,r.balanca)+'</select>')+'<label class="fl '+(r.balanca==='outra'?'':'hid')+'" id="pBalO"><span>Qual?</span>'+inp('balOutra',r.balOutra,'placeholder="Ex.: Tanita do CAR Jamor"')+'</label></div>'+
+    fl('Peso (kg)',inp('peso',r.peso,'inputmode="decimal" placeholder="68,0" autofocus style="font-size:22px;font-weight:800"'))+
+    '<details'+(extra?' open':'')+' style="margin-bottom:10px"><summary class="b" style="cursor:pointer;color:var(--a);margin-bottom:10px">➕ Mais medidas (IMC, massa magra, massa gorda…)</summary>'+
+    '<div class="grid2">'+PESO_CAMPOS.slice(1).map(function(c){return fl(c.l+' ('+c.u+')',inp(c.k,r[c.k],'inputmode="decimal"'+(c.k==='imc'?' placeholder="'+(h?'automático com '+fnum(h)+' m':'escreve ou define a altura')+'"':'')));}).join('')+'</div>'+
+    fl('Altura (m) — para calcular o IMC',inp('altura',D.cfg&&D.cfg.altura||'','inputmode="decimal" placeholder="'+(h?fnum(h)+' (da última avaliação)':'1,74')+'"'))+'</details>'+
+    fl('Notas','<textarea data-f="notas" placeholder="Ex.: após treino bidiário, dia de competição…">'+esc(r.notas||'')+'</textarea>')+
+    '<div class="md-f">'+(novo?'':'<button class="btn bd left" data-act="peso-apagar">🗑️</button>')+'<button class="btn bg" data-close>Cancelar</button><button class="btn bp" data-act="peso-guardar">Guardar</button></div>');
+}
+ACT['peso-balsel']=function(a){gi('pBalO').classList.toggle('hid',a.value!=='outra');};
+ACT['peso-guardar']=function(){
+  var f=readForm(gi('md')),r=ED;
+  if(!f.data){toast('Falta a data','error');return;}
+  r.data=f.data;r.momento=(f.momento||[])[0]||'manha';r.balanca=f.balanca;r.balOutra=f.balanca==='outra'?f.balOutra:'';r.notas=f.notas;
+  var algum=false;
+  for(var i=0;i<PESO_CAMPOS.length;i++){var c=PESO_CAMPOS[i],v=f[c.k];if(v===''||v==null){delete r[c.k];continue;}var n=num(v);if(n==null){toast('Valor inválido em '+c.l+': '+v,'error');return;}r[c.k]=n;algum=true;}
+  if(!algum){toast('Escreve pelo menos o peso ou outra medida','error');return;}
+  if(r.peso!=null&&(r.peso<25||r.peso>200)){if(!confirm('Peso de '+fnum(r.peso)+' kg — está certo?'))return;}
+  var alt=num(f.altura);if(alt&&alt!==num(D.cfg&&D.cfg.altura)){D.cfg=Object.assign({},D.cfg,{altura:alt>3?alt/100:alt,upd:Date.now()});}
+  try{localStorage.setItem(PESO_LS,JSON.stringify({momento:r.momento,balanca:r.balanca,balOutra:r.balOutra}));}catch(e){}
+  upsert('peso',r);closeModal();rerender();toast('Peso registado','success');
+};
+ACT['peso-apagar']=function(){if(!confirm('Apagar o registo de '+fd(ED.data)+'?'))return;removeItem('peso',ED.id);closeModal();rerender();};
+
+/* ---------- relatório ---------- */
+ACT['rpt-peso']=function(){
+  var rs=pesoFiltrados(),all=pesoOrd(),K=pesoKPIs(all),f=CUR.pesoF||{};
+  var h='<h1>Controlo de peso</h1><p class="sub">'+(f.per==='tudo'?'Todos os registos':'Últimos '+(f.per==='365'?'12 meses':f.per+' dias'))+(f.bal?' · Balança: '+esc(f.bal):'')+(f.mom?' · '+esc(pmom(f.mom).l):'')+' · '+rs.length+' registos</p>';
+  if(K)h+='<div class="kp"><div><small>Último peso</small><b>'+fnum(K.lp.toFixed(1))+' kg</b></div><div><small>Média 7 dias</small><b>'+(K.m7!=null?fnum(K.m7.toFixed(1))+' kg':'—')+'</b></div><div><small>Variação 7 dias</small><b>'+fdif1(K.d7)+' kg</b></div><div><small>Variação 30 dias</small><b>'+fdif1(K.d30)+' kg</b></div>'+(K.imc!=null?'<div><small>IMC</small><b>'+fnum(K.imc.toFixed(1))+'</b></div>':'')+'</div>';
+  (CUR.pesoK||['peso']).forEach(function(k){
+    var c=pcampo(k),pts=rs.map(function(r){var v=pVal(r,k);return v==null?null:{x:pX(r),d:r.data,v:v};}).filter(Boolean);
+    if(pts.length<2)return;
+    h+='<h2>'+c.l+' ('+c.u+')</h2>'+lineChart(pts,{color:PESO_COR_P[k],print:true,avg:k==='peso',dec:c.dec==null?1:c.dec,h:180});
+  });
+  var cols=PESO_CAMPOS.filter(function(c){return rs.some(function(r){return pVal(r,c.k)!=null;});});
+  h+='<h2>Registos</h2><table><thead><tr><th>Data</th><th>Momento</th><th>Balança</th>'+cols.map(function(c){return '<th class="n">'+c.l+' ('+c.u+')</th>';}).join('')+'<th>Notas</th></tr></thead><tbody>'+
+    rs.slice().reverse().map(function(r){return '<tr><td>'+fdDow(r.data)+'</td><td>'+esc(pmom(r.momento).l)+'</td><td>'+esc(pbal(r))+'</td>'+cols.map(function(c){var v=pVal(r,c.k);return '<td class="n'+(c.k==='peso'?' b':'')+'">'+(v!=null?pfmt(v,c):'')+'</td>';}).join('')+'<td class="sm">'+esc(r.notas||'')+'</td></tr>';}).join('')+'</tbody></table>';
+  printHTML('Controlo de peso',h,{paisagem:cols.length>4});
+};
+
 /* ═══════════ Relatórios para imprimir / PDF (um por separador) ═══════════ */
 function rptBtn(act,lbl){return '<button class="btn bg bs" data-act="'+act+'">🖨️ '+(lbl||'Relatório')+'</button>';}
 function rptEmpty(t){return '<p class="sub">'+t+'</p>';}
@@ -2088,8 +2236,8 @@ PAGES.inicio=function(){
   var ob=D.objetivos.filter(function(o){return o.tipo==='tempo'&&objEstado(o)==='curso';}).slice(0,4);
   if(ob.length)h+='<div class="cd"><h3>🎯 Objetivos<span class="sp"></span><a href="#" class="sm" data-act="go-obj">ver</a></h3>'+ob.map(function(o){var b=bestTime(o.dist,o.estilo,o.piscina),d=b?b.t-parseT(o.tempo):null;return '<div class="row sm" style="margin-bottom:5px"><span class="b" style="flex:1">'+o.dist+' '+esc(o.estilo)+' <span class="mut">'+esc(o.piscina||'')+'</span></span><span class="tnum">'+esc(o.tempo)+'</span>'+(d!=null?'<span class="tnum '+(d<=0?'dif-dn':'dif-up')+'" style="min-width:52px;text-align:right">'+fmtDif(d)+'</span>':'')+'</div>';}).join('')+'</div>';
   // nutrição
-  var la=avalsOrd().pop(),pa=planoAtivo();
-  if(la||pa)h+='<div class="cd click" data-act="go" data-pg="nutri"><h3>🥗 Nutrição</h3>'+(la?'<div class="sm">Última avaliação: <b>'+fd(la.data)+'</b>'+(function(){var p=(la.metricas||[]).filter(function(m){return mkey(m)==='peso|kg';})[0],g=(la.metricas||[]).filter(function(m){return mkey(m)==='massa gorda|%';})[0];return (p?' · '+esc(p.val)+' kg':'')+(g?' · MG '+esc(g.val)+'%':'');})()+'</div>':'')+(pa?'<div class="sm" style="margin-top:4px">Plano em vigor: <b>'+esc(pa.nome)+'</b>'+(pa.resumo&&pa.resumo.kcal?' · '+fnum(pa.resumo.kcal)+' kcal':'')+'</div>':'')+'</div>';
+  var la=avalsOrd().pop(),pa=planoAtivo(),pk=pesoKPIs(pesoOrd());
+  if(la||pa||pk)h+='<div class="cd click" data-act="go" data-pg="nutri"><h3>🥗 Nutrição</h3>'+(pk?'<div class="sm" style="margin-bottom:4px">⚖️ Peso: <b>'+fnum(pk.lp.toFixed(1))+' kg</b> <span class="mut">('+fdShort(pk.last.data)+')</span>'+(pk.d7!=null?' · 7 dias: '+fdif1(pk.d7)+' kg':'')+'</div>':'')+(la?'<div class="sm">Última avaliação: <b>'+fd(la.data)+'</b>'+(function(){var p=(la.metricas||[]).filter(function(m){return mkey(m)==='peso|kg';})[0],g=(la.metricas||[]).filter(function(m){return mkey(m)==='massa gorda|%';})[0];return (p?' · '+esc(p.val)+' kg':'')+(g?' · MG '+esc(g.val)+'%':'');})()+'</div>':'')+(pa?'<div class="sm" style="margin-top:4px">Plano em vigor: <b>'+esc(pa.nome)+'</b>'+(pa.resumo&&pa.resumo.kcal?' · '+fnum(pa.resumo.kcal)+' kcal':'')+'</div>':'')+'</div>';
   h+='</div>';
   return h;
 };
