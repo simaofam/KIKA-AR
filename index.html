@@ -905,7 +905,7 @@ function rCalendario(){
   var lst=Object.keys(eps).sort().reverse();var ep=CUR.ep||epocaDe(todayISO());
   var cs=compsSorted().filter(function(c){return !c.ini||ep==='todas'||epocaDe(c.ini)===ep;});
   var fut=cs.filter(function(c){return compEstado(c)!=='feita';}),pas=cs.filter(function(c){return compEstado(c)==='feita';}).reverse();
-  var h='<div class="row" style="margin-bottom:12px"><select class="inp" style="width:auto" data-chg="comp-ep">'+optHTML(lst.map(function(e){return {v:e,l:'Época '+e};}).concat([{v:'todas',l:'Todas as épocas'}]),ep)+'</select><span class="sp"></span><button class="btn bg" data-act="bm-import" title="Lê o PDF e coloca-o na competição e prova certas">📥 Análise FPN</button><button class="btn bp" data-act="comp-nova">+ Competição</button></div>';
+  var h='<div class="row" style="margin-bottom:12px"><select class="inp" style="width:auto" data-chg="comp-ep">'+optHTML(lst.map(function(e){return {v:e,l:'Época '+e};}).concat([{v:'todas',l:'Todas as épocas'}]),ep)+'</select><span class="sp"></span>'+rptBtn('rpt-epoca','Época')+'<button class="btn bg" data-act="bm-import" title="Lê o PDF e coloca-o na competição e prova certas">📥 Análise FPN</button><button class="btn bp" data-act="comp-nova">+ Competição</button></div>';
   if(!cs.length)return h+'<div class="cd empty">Ainda não há competições nesta época.<br><br><button class="btn bp" data-act="comp-nova">+ Adicionar a primeira</button></div>';
   if(fut.length)h+='<div class="sec-t">Próximas</div><div class="cds">'+fut.map(compCard).join('')+'</div>';
   if(pas.length)h+='<div class="sec-t">Realizadas</div><div class="cds">'+pas.map(compCard).join('')+'</div>';
@@ -1171,11 +1171,35 @@ ACT['comp-rel']=function(a){
     var bio=[b.lacPre?'Lac pré '+b.lacPre:'',(b.lacPos||[]).map(function(x){return 'Lac '+(x.min?x.min+'′ ':'')+x.val;}).join(', '),b.gli?'Glic '+b.gli+' '+(b.gliU||''):'',(b.outros||[]).map(function(x){return x.nome+' '+x.mom+' '+x.val+' '+(x.unid||'');}).join(', ')].filter(Boolean).join(' · ');
     return '<tr><td><b>'+esc(provaNome(p))+'</b><br>'+esc(p.fase||'')+'</td><td>'+(p.data?fdShort(p.data):'')+' '+(p.hora||'')+'</td><td class="n"><b>'+esc(p.tempo||'')+'</b></td><td class="n">'+esc(p.objetivo||'')+'</td><td class="n">'+(d!=null?fmtDif(d):'')+'</td><td class="n">'+esc(p.rt||'')+'</td><td>'+(p.lugar?p.lugar+'.º ':'')+esc(p.classif||'')+'</td><td class="sm">'+sp.filter(function(s){return s.lap!=null;}).map(function(s){return fmtT(s.lap);}).join(' · ')+'</td></tr>'+
       ((bio||p.obs||(p.biomec||[]).length)?'<tr><td></td><td colspan="7" class="sm">'+(bio?'🩸 '+esc(bio)+'<br>':'')+(p.biomec||[]).map(function(an){return '📐 '+an.metricas.map(function(m){return esc(m.nome)+': '+esc(m.val)+' '+esc(m.unid||'');}).join(' · ');}).join('<br>')+(p.obs?'<br>📝 '+esc(p.obs):'')+'</td></tr>':'');}).join('');
-  printHTML(c.nome,'<h1>'+esc(c.nome)+'</h1><p>'+fdRange(c.ini,c.fim)+' · '+esc(c.local||'')+' · Piscina '+esc(c.piscina||'')+'</p><table><thead><tr><th>Prova</th><th>Dia</th><th>Tempo</th><th>Objetivo</th><th>Dif.</th><th>RT</th><th>Classificação</th><th>Parciais</th></tr></thead><tbody>'+rows+'</tbody></table>'+(c.notas?'<p><b>Notas:</b> '+esc(c.notas)+'</p>':''));
+  printHTML('Relatório de competição — '+c.nome,'<h1>'+esc(c.nome)+'</h1><p class="sub">'+fdRange(c.ini,c.fim)+' · '+esc(c.local||'')+' · Piscina '+esc(c.piscina||'')+'</p><table><thead><tr><th>Prova</th><th>Dia</th><th>Tempo</th><th>Objetivo</th><th>Dif.</th><th>RT</th><th>Classificação</th><th>Parciais</th></tr></thead><tbody>'+rows+'</tbody></table>'+(c.notas?'<p><b>Notas:</b> '+esc(c.notas)+'</p>':''));
 };
-function printHTML(titulo,body){
+function printHTML(titulo,body,o){
+  o=o||{};
   var w=window.open('','_blank');if(!w){toast('Permite janelas pop-up para imprimir','error');return;}
-  w.document.write('<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><title>'+esc(titulo)+'</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:Arial,sans-serif;color:#111;margin:24px;font-size:13px}h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:18px 0 6px;color:#0a4d7a}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border-bottom:1px solid #ddd;padding:5px 6px;text-align:left;vertical-align:top}th{background:#eef5fb;font-size:11px}.n{text-align:right;font-variant-numeric:tabular-nums}.sm{font-size:11px;color:#444}.foot{margin-top:24px;font-size:10px;color:#888}@page{margin:14mm}</style></head><body>'+body+'<div class="foot">KIKA · Alto Rendimento — '+new Date().toLocaleString('pt-PT')+'</div><script>setTimeout(function(){window.print()},300)<\/script></body></html>');
+  var css='@page{size:A4 '+(o.paisagem?'landscape':'portrait')+';margin:12mm}*{box-sizing:border-box}'+
+    'body{font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;margin:0;font-size:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
+    '.hd{display:flex;align-items:center;gap:14px;border-bottom:4px solid #FEDF24;padding:0 0 10px;margin-bottom:4px}'+
+    '.hd img{width:64px;height:64px}.hd .t1{font-size:17px;font-weight:800;color:#0A4C9A}.hd .t2{font-size:14px;font-weight:700;color:#1a1a1a;margin-top:2px}.hd .t2 b{color:#F07818}'+
+    '.hd .dt{margin-left:auto;text-align:right;font-size:10px;color:#555}'+
+    '.bar{height:4px;background:#0A4C9A;margin-bottom:14px}'+
+    'h1{font-size:18px;margin:0 0 4px;color:#1a1a1a}h1 .y{background:#FEDF24;padding:0 6px;border-radius:3px}'+
+    'h2{font-size:14px;margin:18px 0 6px;color:#0A4C9A;border-left:5px solid #FEDF24;padding-left:7px}'+
+    'h3{font-size:12.5px;margin:12px 0 4px;color:#1a1a1a}'+
+    '.sub{color:#444;margin:0 0 10px}'+
+    'table{width:100%;border-collapse:collapse;margin-top:6px;page-break-inside:auto}tr{page-break-inside:avoid}'+
+    'th{background:#0A4C9A;color:#fff;font-size:10.5px;text-align:left;padding:5px 6px}'+
+    'td{border-bottom:1px solid #e3e3e3;padding:5px 6px;vertical-align:top}tbody tr:nth-child(even) td{background:#fffbe0}'+
+    '.n{text-align:right;font-variant-numeric:tabular-nums}.sm{font-size:10.5px;color:#444}.b{font-weight:700}'+
+    '.kp{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.kp div{border:2px solid #FEDF24;border-radius:6px;padding:6px 10px;min-width:110px}.kp small{display:block;color:#555;font-size:10px}.kp b{font-size:15px;color:#0A4C9A}'+
+    '.tag{display:inline-block;background:#FEDF24;color:#1a1a1a;border-radius:10px;padding:1px 7px;font-size:10px;font-weight:700;margin:1px}'+
+    '.tag.b{background:#0A4C9A;color:#fff}.tag.o{background:#F07818;color:#fff}'+
+    '.ok{color:#0a7a3e;font-weight:700}.bad{color:#c0392b;font-weight:700}'+
+    '.box{border:1px solid #e3e3e3;border-left:5px solid #0A4C9A;border-radius:4px;padding:8px 10px;margin:8px 0;page-break-inside:avoid}'+
+    '.foot{margin-top:22px;border-top:2px solid #FEDF24;padding-top:6px;font-size:9.5px;color:#777;display:flex;justify-content:space-between}'+
+    '.photo{width:42px;height:42px;object-fit:cover;border-radius:6px;border:1px solid #ddd}';
+  var hd='<div class="hd"><img src="'+LOGO+'" alt="FOCA"><div><div class="t1">FOCA - Clube de Natação de Felgueiras</div><div class="t2">Francisca Martins <b>Rumo LA</b></div></div><div class="dt">'+new Date().toLocaleDateString('pt-PT',{day:'numeric',month:'long',year:'numeric'})+'</div></div><div class="bar"></div>';
+  w.document.write('<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><title>'+esc(titulo)+'</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style></head><body>'+hd+body+
+    '<div class="foot"><span>FOCA - Clube de Natação de Felgueiras · Francisca Martins Rumo LA</span><span>'+esc(titulo)+'</span></div><script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script></body></html>');
   w.document.close();
 }
 
@@ -1183,7 +1207,7 @@ function printHTML(titulo,body){
 var OBJ_CAT=['Resultado','Técnico','Físico','Psicológico','Saúde','Outro'];
 function rObjetivos(){
   var os=D.objetivos.slice().sort(function(a,b){var e={curso:0,atingido:1,nao:2};return (e[a.estado||'curso']-e[b.estado||'curso'])||(a.prazo||'9').localeCompare(b.prazo||'9');});
-  var h='<div class="row" style="margin-bottom:12px"><span class="sp"></span><button class="btn bg" data-act="obj-novo" data-t="geral">+ Objetivo geral</button><button class="btn bp" data-act="obj-novo" data-t="tempo">+ Tempo objetivo</button></div>';
+  var h='<div class="row" style="margin-bottom:12px"><span class="sp"></span>'+rptBtn('rpt-obj')+'<button class="btn bg" data-act="obj-novo" data-t="geral">+ Objetivo geral</button><button class="btn bp" data-act="obj-novo" data-t="tempo">+ Tempo objetivo</button></div>';
   if(!os.length)return h+'<div class="cd empty">Sem objetivos. Junta tempos objetivo por prova e objetivos técnicos, físicos ou psicológicos.</div>';
   var tempos=os.filter(function(o){return o.tipo==='tempo';}),ger=os.filter(function(o){return o.tipo!=='tempo';});
   if(tempos.length)h+='<div class="sec-t">Tempos objetivo</div><div class="cds">'+tempos.map(objCard).join('')+'</div>';
@@ -1236,7 +1260,7 @@ var CONS_IC={Nutricionista:'🥗',Fisiologista:'🫀',Psicólogo:'🧠',Médico:
 var CONS_B={Nutricionista:'gr',Fisiologista:'r',Psicólogo:'p',Médico:'a',Fisioterapeuta:'o',Outro:''};
 function rConsultas(){
   var fl_=CUR.consF||'';var cs=D.consultas.filter(function(c){return !fl_||c.tipo===fl_;});
-  var h='<div class="row" style="margin-bottom:12px"><div class="chips">'+['',].concat(CONS_T).map(function(t){return '<button class="chip'+(t===fl_?' on':'')+'" data-act="cons-f" data-v="'+t+'">'+(t?CONS_IC[t]+' '+t:'Todas')+'</button>';}).join('')+'</div><span class="sp"></span><button class="btn bp" data-act="cons-nova">+ Consulta</button></div>';
+  var h='<div class="row" style="margin-bottom:12px"><div class="chips">'+['',].concat(CONS_T).map(function(t){return '<button class="chip'+(t===fl_?' on':'')+'" data-act="cons-f" data-v="'+t+'">'+(t?CONS_IC[t]+' '+t:'Todas')+'</button>';}).join('')+'</div><span class="sp"></span>'+rptBtn('rpt-cons')+'<button class="btn bp" data-act="cons-nova">+ Consulta</button></div>';
   var hj=todayISO();var fut=cs.filter(function(c){return (c.data||'')>=hj;}).sort(function(a,b){return (a.data+a.hora).localeCompare(b.data+b.hora);});
   var pas=cs.filter(function(c){return (c.data||'')<hj;}).sort(function(a,b){return (b.data+b.hora).localeCompare(a.data+a.hora);});
   if(!cs.length)return h+'<div class="cd empty">Sem consultas registadas.</div>';
@@ -1333,7 +1357,7 @@ function cicloResumo(){
 
 PAGES.ciclo=function(){
   var r=cicloResumo(),cfg=cicloCfg();
-  var h='<div class="pg-h"><h1>🌸 Ciclo menstrual</h1><button class="btn bg bs" data-act="ciclo-cfg">⚙️</button><button class="btn bg" data-act="ciclo-dia" data-d="'+todayISO()+'">📝 Registo de hoje</button><button class="btn bp" data-act="ciclo-comecou">🩸 Começou hoje</button></div>';
+  var h='<div class="pg-h"><h1>🌸 Ciclo menstrual</h1>'+rptBtn('rpt-ciclo')+'<button class="btn bg bs" data-act="ciclo-cfg">⚙️</button><button class="btn bg" data-act="ciclo-dia" data-d="'+todayISO()+'">📝 Registo de hoje</button><button class="btn bp" data-act="ciclo-comecou">🩸 Começou hoje</button></div>';
   if(r){
     var f=r.fase&&r.fase.f;
     h+='<div class="cd"><div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">'+
@@ -1444,7 +1468,7 @@ PAGES.supl=function(){
 };
 function suplAtivo(x,iso){if(x.ativo===false)return false;if(x.ini&&iso<x.ini)return false;if(x.fim&&iso>x.fim)return false;return true;}
 function suplHoje(x,iso){if(!suplAtivo(x,iso))return false;if(x.freq==='semana')return (x.dias||[]).indexOf(String(parseISO(iso).getDay()))>=0;return x.freq!=='sos';}
-function doseTxt(x){return [x.dose,x.unid].filter(Boolean).join(' ');}
+function doseTxt(x){return x.dose?[x.dose,x.unid].filter(Boolean).join(' '):'';}
 function adBadge(x){
   if(x.antidoping)return '<span class="bdg gr" title="Verificado na lista de substâncias proibidas">✓ antidoping</span>';
   return '<span class="bdg o" title="Ainda não verificado">antidoping ?</span>';
@@ -1453,7 +1477,7 @@ function adBadge(x){
 /* ---------- treino ---------- */
 function rSuplTreino(){
   var vista=CUR.suplVista||'dia',iso=CUR.suplDia||todayISO();
-  var h='<div class="row" style="margin-bottom:12px"><div class="chips"><button class="chip'+(vista==='dia'?' on':'')+'" data-act="supl-vista" data-v="dia">📅 Plano do dia</button><button class="chip'+(vista==='lista'?' on':'')+'" data-act="supl-vista" data-v="lista">📋 Todos</button></div><span class="sp"></span><button class="btn bp" data-act="supl-novo">+ Suplemento</button></div>';
+  var h='<div class="row" style="margin-bottom:12px"><div class="chips"><button class="chip'+(vista==='dia'?' on':'')+'" data-act="supl-vista" data-v="dia">📅 Plano do dia</button><button class="chip'+(vista==='lista'?' on':'')+'" data-act="supl-vista" data-v="lista">📋 Todos</button></div><span class="sp"></span>'+rptBtn('rpt-supl')+'<button class="btn bp" data-act="supl-novo">+ Suplemento</button></div>';
   if(!D.supl.length)return h+'<div class="cd empty">Sem suplementos. Junta cada um com foto, dose e momento da toma.<br><span class="sm">Dica: ao importar o plano alimentar em Nutrição, a app sugere os suplementos que lá aparecem.</span></div>';
   if(vista==='dia'){
     h+='<div class="row" style="margin-bottom:10px"><button class="btn bg bs" data-act="supl-dia" data-d="-1">‹</button><input type="date" class="inp" style="width:auto" value="'+iso+'" data-chg="supl-dia-set"><button class="btn bg bs" data-act="supl-dia" data-d="1">›</button><span class="sm mut">'+(iso===todayISO()?'hoje':DSEM_L[parseISO(iso).getDay()])+'</span></div>';
@@ -1509,7 +1533,7 @@ ACT['supl-apagar']=function(){if(!confirm('Apagar «'+ED.nome+'»?'))return;remo
 
 /* ---------- medicação ---------- */
 function rMeds(){
-  var h='<div class="row" style="margin-bottom:12px"><span class="sm mut">Medicação por doença, lesão ou prescrição. Ao lado de cada uma, o estado da AUT (autorização de utilização terapêutica).</span><span class="sp"></span><button class="btn bp" data-act="med-novo">+ Medicamento</button></div>';
+  var h='<div class="row" style="margin-bottom:12px"><span class="sm mut">Medicação por doença, lesão ou prescrição. Ao lado de cada uma, o estado da AUT (autorização de utilização terapêutica).</span><span class="sp"></span>'+rptBtn('rpt-supl')+'<button class="btn bp" data-act="med-novo">+ Medicamento</button></div>';
   if(!D.meds.length)return h+'<div class="cd empty">Sem medicação registada.</div>';
   var hj=todayISO();var ls=D.meds.slice().sort(function(a,b){return (suplAtivo(b,hj)-suplAtivo(a,hj))||(b.ini||'').localeCompare(a.ini||'');});
   return h+'<div class="cds">'+ls.map(function(x){var on=suplAtivo(x,hj);var au=AUT.filter(function(a){return a.v===x.aut;})[0];
@@ -1647,9 +1671,9 @@ function planTexto(P){
 ACT['plan-copy']=function(){var t=planTexto(planAtual());(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Texto copiado — cola no WhatsApp','success');}).catch(function(){prompt('Copia o texto:',t);});};
 ACT['plan-print']=function(){
   var P=planAtual(),dia=null,rows='';
-  P.ev.forEach(function(e){if(e.dia!==dia){dia=e.dia;rows+='<tr><td colspan="4"><h2>'+DSEM_L[parseISO(dia).getDay()]+', '+fd(dia)+'</h2></td></tr>';}
-    rows+=e.race?'<tr style="background:#fff5d6"><td><b>'+hhmm(e.t)+'</b></td><td colspan="3"><b>🏁 '+esc(e.nome)+'</b></td></tr>':'<tr><td><b>'+(e.semHora?esc(e.momento||''):hhmm(e.t))+'</b></td><td><b>'+esc(e.nome)+'</b>'+(e.notas?'<div class="sm">'+esc(e.notas)+'</div>':'')+'</td><td>'+esc(e.qtd||'')+'</td><td class="sm">'+esc(e.quando)+' · '+esc(e.prova)+(e.aviso?'<br>⚠️ '+esc(e.aviso):'')+'</td></tr>';});
-  printHTML('Suplementação — '+P.t,'<h1>💊 Suplementação · '+esc(P.t)+'</h1><table><thead><tr><th>Hora</th><th>O quê</th><th>Quantidade</th><th>Quando</th></tr></thead><tbody>'+rows+'</tbody></table>');
+  P.ev.forEach(function(e){if(e.dia!==dia){dia=e.dia;rows+='<tr><td colspan="4" style="background:#fff"><h2>'+DSEM_L[parseISO(dia).getDay()]+', '+fd(dia)+'</h2></td></tr>';}
+    rows+=e.race?'<tr><td style="background:#FEDF24"><b>'+hhmm(e.t)+'</b></td><td colspan="3" style="background:#FEDF24"><b>🏁 '+esc(e.nome)+'</b></td></tr>':'<tr><td><b>'+(e.semHora?esc(e.momento||''):hhmm(e.t))+'</b></td><td><b>'+esc(e.nome)+'</b>'+(e.notas?'<div class="sm">'+esc(e.notas)+'</div>':'')+'</td><td>'+esc(e.qtd||'')+'</td><td class="sm">'+esc(e.quando)+' · '+esc(e.prova)+(e.aviso?'<br>⚠️ '+esc(e.aviso):'')+'</td></tr>';});
+  printHTML('Suplementação — '+P.t,'<h1>Plano de suplementação · <span class="y">'+esc(P.t)+'</span></h1><table><thead><tr><th>Hora</th><th>O quê</th><th>Quantidade</th><th>Quando</th></tr></thead><tbody>'+rows+'</tbody></table>');
 };
 ACT['supl-plano-comp']=function(a){CUR.planC=a.dataset.c;CUR.sub.supl='comp';go('supl');};
 
@@ -1742,7 +1766,7 @@ PAGES.nutri=function(){
 /* ---------- avaliações ---------- */
 function rAval(){
   var as=avalsOrd();
-  var h='<div class="row" style="margin-bottom:12px"><span class="sm mut">Carrega o PDF da nutricionista: as datas e os valores entram sozinhos (as avaliações antigas que vêm no mesmo PDF também).</span><span class="sp"></span><button class="btn bg bs" data-act="aval-manual">+ Manual</button><button class="btn bp" data-act="aval-import">📥 Carregar avaliação (PDF)</button></div>';
+  var h='<div class="row" style="margin-bottom:12px"><span class="sm mut">Carrega o PDF da nutricionista: as datas e os valores entram sozinhos (as avaliações antigas que vêm no mesmo PDF também).</span><span class="sp"></span>'+rptBtn('rpt-aval')+'<button class="btn bg bs" data-act="aval-manual">+ Manual</button><button class="btn bp" data-act="aval-import">📥 Carregar avaliação (PDF)</button></div>';
   if(!as.length)return h+'<div class="cd empty">Sem avaliações.</div>';
   var last=as[as.length-1],prev=as[as.length-2];
   function val(a,k){var m=(a.metricas||[]).filter(function(x){return mkey(x)===k;})[0];return m?num(m.val):null;}
@@ -1835,7 +1859,7 @@ ACT['aval-apagar']=function(){if(!confirm('Apagar a avaliação de '+fd(ED.data)
 function planoAtivo(){var ps=D.planos.slice().sort(function(a,b){return (b.data||'').localeCompare(a.data||'');});return ps.filter(function(p){return p.ativo;})[0]||ps[0]||null;}
 function rPlano(){
   var ps=D.planos.slice().sort(function(a,b){return (b.data||'').localeCompare(a.data||'');});
-  var h='<div class="row" style="margin-bottom:12px"><span class="sp"></span><button class="btn bg bs" data-act="plano-novo">+ Manual</button><button class="btn bp" data-act="plano-import">📥 Carregar plano (PDF)</button></div>';
+  var h='<div class="row" style="margin-bottom:12px"><span class="sp"></span>'+(D.planos.length?rptBtn('rpt-plano','Plano'):'')+'<button class="btn bg bs" data-act="plano-novo">+ Manual</button><button class="btn bp" data-act="plano-import">📥 Carregar plano (PDF)</button></div>';
   if(!ps.length)return h+'<div class="cd empty">Sem plano alimentar. Carrega o PDF da nutricionista.</div>';
   var sel=(CUR.planoId&&byId('planos',CUR.planoId))||planoAtivo();
   if(ps.length>1)h+='<div class="chips" style="margin-bottom:12px">'+ps.map(function(p){return '<button class="chip'+(p.id===sel.id?' on':'')+'" data-act="plano-ver" data-id="'+p.id+'">'+(p.ativo?'⭐ ':'')+(p.data?fd(p.data):esc(p.nome))+'</button>';}).join('')+'</div>';
@@ -1921,6 +1945,123 @@ ACT['plano-guardar']=function(){
   upsert('planos',p);CUR.planoId=p.id;closeModal();rerender();toast('Plano guardado','success');
 };
 ACT['plano-apagar']=function(){if(!confirm('Apagar este plano alimentar?'))return;removeItem('planos',ED.id);CUR.planoId=null;closeModal();rerender();};
+
+/* ═══════════ Relatórios para imprimir / PDF (um por separador) ═══════════ */
+function rptBtn(act,lbl){return '<button class="btn bg bs" data-act="'+act+'">🖨️ '+(lbl||'Relatório')+'</button>';}
+function rptEmpty(t){return '<p class="sub">'+t+'</p>';}
+
+/* Competições — época */
+ACT['rpt-epoca']=function(){
+  var ep=CUR.ep||epocaDe(todayISO());
+  var cs=compsSorted().filter(function(c){return c.ini&&(ep==='todas'||epocaDe(c.ini)===ep);});
+  var h='<h1>Calendário competitivo <span class="y">'+(ep==='todas'?'todas as épocas':'Época '+esc(ep))+'</span></h1><p class="sub">'+cs.length+' competições</p>';
+  if(!cs.length)return printHTML('Calendário competitivo',h+rptEmpty('Sem competições.'));
+  h+='<table><thead><tr><th>Datas</th><th>Competição</th><th>Local</th><th>Piscina</th><th>Nível</th><th>Provas e resultados</th></tr></thead><tbody>'+
+    cs.map(function(c){var ps=provasOrd(c);return '<tr><td>'+fdRange(c.ini,c.fim)+'</td><td class="b">'+esc(c.nome)+(c.tipo?' <span class="tag">'+c.tipo+'</span>':'')+'</td><td>'+esc(c.local||'')+'</td><td>'+esc(c.piscina||'')+'</td><td>'+esc(c.nivel||'')+'</td><td class="sm">'+
+      ps.map(function(p){var d=provaDif(p);return '<b>'+esc(provaNome(p))+'</b>'+(p.fase?' ('+esc(p.fase)+')':'')+(p.tempo?' '+esc(p.tempo):'')+(d!=null?' <span class="'+(d<=0?'ok':'bad')+'">'+fmtDif(d)+'</span>':'')+(p.lugar?' · '+esc(p.lugar)+'.º':'');}).join('<br>')+'</td></tr>';}).join('')+'</tbody></table>';
+  // melhores tempos da época
+  var best={};cs.forEach(function(c){(c.provas||[]).forEach(function(p){var t=parseT(p.tempo);if(t==null)return;var k=p.dist+' '+p.estilo+' · '+(c.piscina||'');if(!best[k]||t<best[k].t)best[k]={t:t,c:c,p:p};});});
+  var ks=Object.keys(best).sort();
+  if(ks.length)h+='<h2>Melhores tempos da época</h2><table><thead><tr><th>Prova</th><th class="n">Tempo</th><th>Competição</th><th>Data</th></tr></thead><tbody>'+ks.map(function(k){var b=best[k];return '<tr><td class="b">'+esc(k)+'</td><td class="n b">'+fmtT(b.t)+'</td><td>'+esc(b.c.nome)+'</td><td>'+fd(b.p.data||b.c.ini)+'</td></tr>';}).join('')+'</tbody></table>';
+  printHTML('Calendário competitivo',h,{paisagem:true});
+};
+
+/* Objetivos */
+ACT['rpt-obj']=function(){
+  var os=D.objetivos.slice().sort(function(a,b){return (a.prazo||'9').localeCompare(b.prazo||'9');});
+  var h='<h1>Objetivos</h1>';
+  if(!os.length)return printHTML('Objetivos',h+rptEmpty('Sem objetivos.'));
+  var tp=os.filter(function(o){return o.tipo==='tempo';}),ge=os.filter(function(o){return o.tipo!=='tempo';});
+  if(tp.length)h+='<h2>Tempos objetivo</h2><table><thead><tr><th>Prova</th><th>Piscina</th><th class="n">Objetivo</th><th class="n">Melhor atual</th><th class="n">Diferença</th><th>Competição alvo</th><th>Prazo</th><th>Estado</th></tr></thead><tbody>'+
+    tp.map(function(o){var b=bestTime(o.dist,o.estilo,o.piscina),t=parseT(o.tempo),d=b?b.t-t:null,c=o.compId?byId('comps',o.compId):null,st=EST_LBL[objEstado(o)]||EST_LBL.curso;
+      return '<tr><td class="b">'+o.dist+' '+esc(o.estilo)+'</td><td>'+esc(o.piscina||'')+'</td><td class="n b">'+esc(o.tempo)+'</td><td class="n">'+(b?fmtT(b.t):'—')+'</td><td class="n '+(d!=null?(d<=0?'ok':'bad'):'')+'">'+(d!=null?fmtDif(d):'')+'</td><td>'+(c?esc(c.nome):'')+'</td><td>'+(o.prazo?fd(o.prazo):'')+'</td><td><span class="tag'+(st[1]==='gr'?' b':st[1]==='r'?' o':'')+'">'+st[0]+'</span></td></tr>';}).join('')+'</tbody></table>';
+  if(ge.length)h+='<h2>Outros objetivos</h2><table><thead><tr><th>Categoria</th><th>Objetivo</th><th>Prazo</th><th>Estado</th></tr></thead><tbody>'+
+    ge.map(function(o){var st=EST_LBL[o.estado||'curso'];return '<tr><td>'+esc(o.cat||'')+'</td><td>'+esc(o.texto)+(o.notas?'<div class="sm">'+esc(o.notas)+'</div>':'')+'</td><td>'+(o.prazo?fd(o.prazo):'')+'</td><td><span class="tag">'+st[0]+'</span></td></tr>';}).join('')+'</tbody></table>';
+  printHTML('Objetivos',h,{paisagem:true});
+};
+
+/* Consultas */
+ACT['rpt-cons']=function(){
+  var f=CUR.consF||'',cs=D.consultas.filter(function(c){return !f||c.tipo===f;}).sort(function(a,b){return ((b.data||'')+(b.hora||'')).localeCompare((a.data||'')+(a.hora||''));});
+  var h='<h1>Consultas'+(f?' <span class="y">'+esc(f)+'</span>':'')+'</h1>';
+  if(!cs.length)return printHTML('Consultas',h+rptEmpty('Sem consultas.'));
+  var hj=todayISO(),fut=cs.filter(function(c){return c.data>=hj;}).reverse(),pas=cs.filter(function(c){return c.data<hj;});
+  function bloco(c){return '<div class="box"><div><span class="tag b">'+esc(c.tipo)+'</span> <b>'+fdDow(c.data)+(c.hora?' · '+c.hora:'')+'</b>'+(c.prof?' — '+esc(c.prof):'')+(c.local?' <span class="sm">('+esc(c.local)+')</span>':'')+'</div>'+
+    (c.motivo?'<div class="sm"><b>Motivo:</b> '+esc(c.motivo)+'</div>':'')+(c.resumo?'<div style="white-space:pre-wrap;margin-top:4px">'+esc(c.resumo)+'</div>':'')+(c.recom?'<div style="margin-top:4px"><b>Recomendações:</b> '+esc(c.recom)+'</div>':'')+
+    ((c.files||[]).length?'<div class="sm">Documentos: '+c.files.map(function(r){return esc(r.name);}).join(', ')+'</div>':'')+(c.proxima?'<div class="sm">Próxima consulta: '+fd(c.proxima)+'</div>':'')+'</div>';}
+  if(fut.length)h+='<h2>Próximas</h2>'+fut.map(bloco).join('');
+  if(pas.length)h+='<h2>Anteriores</h2>'+pas.map(bloco).join('');
+  printHTML('Consultas',h);
+};
+
+/* Ciclo */
+ACT['rpt-ciclo']=function(){
+  var r=cicloResumo(),st=cicloStats(),h='<h1>Ciclo menstrual</h1>';
+  if(!r)return printHTML('Ciclo menstrual',h+rptEmpty('Sem registos.'));
+  var f=r.fase&&r.fase.f;
+  h+='<div class="kp"><div><small>Dia do ciclo</small><b>'+r.dia+'</b></div><div><small>Fase estimada</small><b>'+(f?FASE_NOME[f]:'—')+'</b></div><div><small>Próxima menstruação</small><b>'+(r.atraso?r.atraso+' d de atraso':r.prox?fd(r.prox):'—')+'</b></div><div><small>Ciclo médio</small><b>'+st.media+' d'+(st.sd!=null?' ±'+fnum(st.sd,1):'')+'</b></div><div><small>Menstruação média</small><b>'+st.mens+' d</b></div></div>'+
+    '<p class="sm">Fases estimadas a partir da duração média dos ciclos registados (ovulação ≈ 14 dias antes da menstruação seguinte).</p>';
+  var pv=previsoes(st,addDays(todayISO(),200)),cs=compsSorted().filter(function(c){return (c.fim||c.ini)>=todayISO();}).slice(0,8);
+  if(cs.length)h+='<h2>Próximas competições e fase prevista</h2><table><thead><tr><th>Competição</th><th>Datas</th><th>Fase prevista</th></tr></thead><tbody>'+cs.map(function(c){var d=c.ini,fs=[];while(d<=(c.fim||c.ini)){var z=faseDia(d,st,pv);if(z&&z.f&&fs.indexOf(FASE_NOME[z.f])<0)fs.push(FASE_NOME[z.f]);d=addDays(d,1);}return '<tr><td class="b">'+esc(c.nome)+'</td><td>'+fdRange(c.ini,c.fim)+'</td><td>'+fs.map(function(x){return '<span class="tag">'+x+'</span>';}).join(' ')+'</td></tr>';}).join('')+'</tbody></table>';
+  h+='<h2>Histórico de ciclos</h2><table><thead><tr><th>Início</th><th class="n">Duração do ciclo</th><th class="n">Menstruação</th><th>Sintomas</th></tr></thead><tbody>'+st.ps.slice().reverse().slice(0,12).map(function(p){var fim=p.len?addDays(p.ini,p.len-1):todayISO(),cnt={};D.ciclo.forEach(function(x){if(x.id>=p.ini&&x.id<=fim)(x.sint||[]).forEach(function(s){cnt[s]=(cnt[s]||0)+1;});});
+    return '<tr><td>'+fd(p.ini)+'</td><td class="n">'+(p.len?p.len+' d':'atual')+'</td><td class="n">'+p.dur+' d</td><td class="sm">'+Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a];}).slice(0,5).map(function(s){return esc(s)+' ('+cnt[s]+')';}).join(', ')+'</td></tr>';}).join('')+'</tbody></table>';
+  var lim=addDays(todayISO(),-60),reg=D.ciclo.filter(function(x){return x.id>=lim&&((x.sint||[]).length||x.notas||x.energia||x.humor||x.sono||x.dor!=null||x.mens);}).sort(function(a,b){return b.id.localeCompare(a.id);});
+  if(reg.length)h+='<h2>Registos diários · últimos 60 dias</h2><table><thead><tr><th>Dia</th><th>Fase</th><th>Menstr.</th><th class="n">Energia</th><th class="n">Humor</th><th class="n">Sono</th><th class="n">Dor</th><th>Sintomas / notas</th></tr></thead><tbody>'+reg.map(function(x){var z=faseDia(x.id,st,pv);return '<tr><td>'+fdDow(x.id)+'</td><td>'+(z&&z.f?FASE_NOME[z.f]:'')+'</td><td>'+(x.mens?(x.fluxo||'sim'):'')+'</td><td class="n">'+(x.energia||'')+'</td><td class="n">'+(x.humor||'')+'</td><td class="n">'+(x.sono||'')+'</td><td class="n">'+(x.dor!=null?x.dor:'')+'</td><td class="sm">'+(x.sint||[]).map(esc).join(', ')+(x.notas?'<br>'+esc(x.notas):'')+'</td></tr>';}).join('')+'</tbody></table>';
+  printHTML('Ciclo menstrual',h,{paisagem:true});
+};
+
+/* Suplementação de treino + medicação (com fotos) */
+function rptFotos(list){
+  var ps=list.filter(function(x){return x.foto&&x.foto.fid;}).map(function(x){return getFile(x.foto).then(function(b){return new Promise(function(r){var fr=new FileReader();fr.onload=function(){r([x.id,fr.result]);};fr.onerror=function(){r([x.id,null]);};fr.readAsDataURL(b);});}).catch(function(){return [x.id,null];});});
+  return Promise.all(ps).then(function(a){var m={};a.forEach(function(p){if(p[1])m[p[0]]=p[1];});return m;});
+}
+ACT['rpt-supl']=function(){
+  var hj=todayISO(),sup=D.supl.slice().sort(function(a,b){return ((a.ativo===false)-(b.ativo===false))||a.nome.localeCompare(b.nome);}),med=D.meds.slice().sort(function(a,b){return (b.ini||'').localeCompare(a.ini||'');});
+  toast('⏳ A preparar o relatório…','info');
+  rptFotos(sup.concat(med)).then(function(F){
+    function ft(x){return F[x.id]?'<img class="photo" src="'+F[x.id]+'">':'';}
+    var h='<h1>Suplementação e medicação</h1>';
+    h+='<h2>Plano diário (hoje)</h2>';
+    var its=sup.filter(function(x){return suplHoje(x,hj);}).concat(med.filter(function(x){return suplAtivo(x,hj)&&x.freq!=='sos';}));
+    var rows=MOMENTOS.map(function(m){var a=its.filter(function(x){return (x.momentos||[]).indexOf(m)>=0;});return a.length?'<tr><td class="b">'+m+'</td><td>'+a.map(function(x){return esc(x.nome)+(doseTxt(x)?' <span class="sm">('+esc(x.posologia||doseTxt(x))+')</span>':'');}).join(' · ')+'</td></tr>':'';}).join('');
+    h+=rows?'<table><thead><tr><th style="width:150px">Momento</th><th>O que tomar</th></tr></thead><tbody>'+rows+'</tbody></table>':rptEmpty('Nada para hoje.');
+    h+='<h2>Suplementos de treino</h2>'+(sup.length?'<table><thead><tr><th></th><th>Suplemento</th><th>Dose</th><th>Momento</th><th>Frequência</th><th>Período</th><th>Antidoping</th><th>Objetivo / notas</th></tr></thead><tbody>'+
+      sup.map(function(x){return '<tr><td>'+ft(x)+'</td><td class="b">'+esc(x.nome)+(x.marca?'<div class="sm">'+esc(x.marca)+'</div>':'')+(x.ativo===false?' <span class="tag o">inativo</span>':'')+'</td><td>'+esc(doseTxt(x))+'</td><td class="sm">'+(x.momentos||[]).map(esc).join(', ')+'</td><td class="sm">'+esc((FREQ.filter(function(f){return f.v===x.freq;})[0]||FREQ[0]).l)+'</td><td class="sm">'+(x.ini?fd(x.ini):'')+(x.fim?' → '+fd(x.fim):'')+'</td><td>'+(x.antidoping?'<span class="ok">✓ verificado</span>':'<span class="bad">por verificar</span>')+(x.lote?'<div class="sm">'+esc(x.lote)+'</div>':'')+'</td><td class="sm">'+esc(x.objetivo||'')+(x.notas?'<br>'+esc(x.notas):'')+'</td></tr>';}).join('')+'</tbody></table>':rptEmpty('Sem suplementos.'));
+    h+='<h2>Medicação</h2>'+(med.length?'<table><thead><tr><th></th><th>Medicamento</th><th>Motivo</th><th>Posologia</th><th>Período</th><th>Prescrito por</th><th>AUT</th></tr></thead><tbody>'+
+      med.map(function(x){var au=AUT.filter(function(a){return a.v===x.aut;})[0];return '<tr><td>'+ft(x)+'</td><td class="b">'+esc(x.nome)+(suplAtivo(x,hj)?' <span class="tag b">em curso</span>':'')+'</td><td>'+esc(x.motivo||'')+'</td><td>'+esc(x.posologia||doseTxt(x))+'</td><td class="sm">'+(x.ini?fd(x.ini):'')+(x.fim?' → '+fd(x.fim):'')+'</td><td>'+esc(x.prescritor||'')+'</td><td>'+(au?esc(au.l):'')+'</td></tr>';}).join('')+'</tbody></table>':rptEmpty('Sem medicação.'));
+    if(D.protocolos.length)h+='<h2>Protocolos de competição</h2>'+D.protocolos.map(function(p){return '<div class="box"><b>'+esc(p.nome)+'</b><table><tbody>'+(p.itens||[]).slice().sort(function(a,b){return itemOrd(a)-itemOrd(b);}).map(function(it){return '<tr><td style="width:170px" class="b">'+esc(itemQuando(it))+'</td><td>'+esc(it.nome)+(it.qtd?' <span class="sm">('+esc(it.qtd)+')</span>':'')+(it.notas?'<div class="sm">'+esc(it.notas)+'</div>':'')+'</td></tr>';}).join('')+'</tbody></table></div>';}).join('');
+    printHTML('Suplementação e medicação',h,{paisagem:true});
+  });
+};
+
+/* Nutrição — avaliações */
+ACT['rpt-aval']=function(){
+  var as=avalsOrd(),h='<h1>Avaliações nutricionais</h1>';
+  if(!as.length)return printHTML('Avaliações nutricionais',h+rptEmpty('Sem avaliações.'));
+  var last=as[as.length-1];
+  function raw(a,k){var m=(a.metricas||[]).filter(function(x){return mkey(x)===k;})[0];return m?String(m.val).replace('.',','):'';}
+  h+='<p class="sub">'+as.length+' avaliações · última: '+fd(last.data)+(last.prof?' · '+esc(last.prof):'')+'</p><div class="kp">'+NUT_KPI.map(function(k){var v=raw(last,k[0]);return v?'<div><small>'+k[1]+'</small><b>'+esc(v)+' '+esc(k[0].split('|')[1])+'</b></div>':'';}).join('')+'</div>';
+  var grupos=[],gm={},lbl={};as.forEach(function(a){(a.metricas||[]).forEach(function(m){var g=m.grupo||'Outros';if(!gm[g]){gm[g]=[];grupos.push(g);}var k=mkey(m);lbl[k]=m.nome+(m.unid?' ('+m.unid+')':'');if(gm[g].indexOf(k)<0)gm[g].push(k);});});
+  h+='<table><thead><tr><th>Medida</th>'+as.map(function(a){return '<th class="n">'+fdShort(a.data)+' '+(a.data||'').slice(2,4)+'</th>';}).join('')+'</tr></thead><tbody>';
+  grupos.forEach(function(g){h+='<tr><td colspan="'+(as.length+1)+'" style="background:#FEDF24;font-weight:800">'+esc(g)+'</td></tr>';gm[g].forEach(function(k){h+='<tr><td>'+esc(lbl[k])+'</td>'+as.map(function(a,i){return '<td class="n'+(i===as.length-1?' b':'')+'">'+esc(raw(a,k))+'</td>';}).join('')+'</tr>';});});
+  h+='</tbody></table>';
+  var notas=as.filter(function(a){return a.notas;});if(notas.length)h+='<h2>Notas</h2>'+notas.map(function(a){return '<div class="box"><b>'+fd(a.data)+'</b> — '+esc(a.notas)+'</div>';}).join('');
+  printHTML('Avaliações nutricionais',h,{paisagem:as.length>4});
+};
+
+/* Nutrição — plano alimentar */
+ACT['rpt-plano']=function(){
+  var p=(CUR.planoId&&byId('planos',CUR.planoId))||planoAtivo();if(!p){toast('Sem plano alimentar','error');return;}
+  var r=p.resumo||{},h='<h1>'+esc(p.nome||'Plano alimentar')+'</h1><p class="sub">'+(p.data?fd(p.data):'')+(p.prof?' · '+esc(p.prof):'')+(p.objetivo?' · Objetivo: '+esc(p.objetivo):'')+'</p>';
+  if(r.kcal)h+='<div class="kp"><div><small>Energia</small><b>'+fnum(r.kcal)+' kcal</b></div><div><small>Hidratos</small><b>'+fnum(r.hc)+' g</b></div><div><small>Proteína</small><b>'+fnum(r.prot)+' g</b></div><div><small>Lípidos</small><b>'+fnum(r.lip)+' g</b></div>'+(r.fib!=null?'<div><small>Fibra</small><b>'+fnum(r.fib)+' g</b></div>':'')+(p.agua?'<div><small>Água</small><b>'+esc(p.agua)+'</b></div>':'')+'</div>';
+  (p.refeicoes||[]).forEach(function(m){
+    h+='<div class="box"><h3 style="margin:0 0 4px">'+esc(m.nome)+(m.hora?' <span class="tag">'+esc(m.hora)+'</span>':'')+(m.macro&&m.macro.kcal?' <span class="sm">· '+fnum(m.macro.kcal)+' kcal · HC '+fnum(m.macro.hc)+' g · P '+fnum(m.macro.prot)+' g · L '+fnum(m.macro.lip)+' g</span>':'')+'</h3>'+(m.notas?'<div class="sm" style="color:#F07818"><b>'+esc(m.notas)+'</b></div>':'')+
+      '<table><tbody>'+(m.itens||[]).map(function(i){return '<tr><td class="n b" style="width:70px">'+esc(i.q||'')+(/^\d+$/.test(i.q||'')?' g':'')+'</td><td>'+esc(i.txt)+'</td></tr>';}).join('')+'</tbody></table></div>';
+  });
+  if((p.recProva||[]).length)h+='<h2>Recomendações em prova</h2><table><tbody>'+p.recProva.map(function(x){return '<tr><td class="b" style="width:190px">'+esc(x.mom)+'</td><td>'+esc(x.txt)+'</td></tr>';}).join('')+'</tbody></table>';
+  if((p.outras||[]).length||p.notas)h+='<h2>Outras indicações</h2>'+(p.outras||[]).map(function(t){return '<div>• '+esc(t)+'</div>';}).join('')+(p.notas?'<div style="white-space:pre-wrap">'+esc(p.notas)+'</div>':'');
+  printHTML('Plano alimentar',h);
+};
 
 /* ═══════════ Início · login · menu · arranque ═══════════ */
 PAGES.inicio=function(){
