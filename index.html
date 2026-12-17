@@ -210,6 +210,15 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
 .pre{white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;background:var(--d);border-radius:10px;padding:10px;color:var(--wd)}
 .by{font-size:11px;color:var(--wd)}
 @media print{body{background:#fff;color:#000}}
+
+/* biblioteca */
+.libgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.libc{margin:0;text-align:center;position:relative;padding:12px 10px;display:flex;flex-direction:column;align-items:center}
+.thumb.lib{width:92px;height:92px;flex-basis:92px;font-size:36px;border-radius:14px}
+.libc .lp-ok{display:none;position:absolute;top:6px;right:8px;background:var(--a);color:#001a26;border-radius:50%;width:24px;height:24px;line-height:24px;font-weight:800}
+.libc.sel{border-color:var(--a);background:rgba(0,194,255,.12)}
+.libc.sel .lp-ok{display:block}
+@media(max-width:600px){.libgrid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}.thumb.lib{width:72px;height:72px;flex-basis:72px}}
 </style>
 </head>
 <body>
@@ -746,7 +755,7 @@ function hydrateThumbs(root){
   });
 }
 function thumbHTML(ref,fallback,cls){
-  if(ref&&ref.fid)return '<div class="thumb '+(cls||'')+'" data-fid="'+ref.fid+'" data-n="'+(ref.n||1)+'" data-act="foto-ver" data-ref=\''+esc(JSON.stringify(ref))+'\'>⏳</div>';
+  if(ref&&ref.fid)return '<div class="thumb '+(cls||'')+'" data-fid="'+ref.fid+'" data-n="'+(ref.n||1)+'"'+(/\blib\b/.test(cls||'')?' data-x="1"':' data-act="foto-ver"')+' data-ref=\''+esc(JSON.stringify(ref))+'\'>⏳</div>';
   return '<div class="thumb '+(cls||'')+'">'+(fallback||'💊')+'</div>';
 }
 function showPhoto(ref){
@@ -1461,13 +1470,14 @@ var UNID=['g','mg','ml','cápsula(s)','comprimido(s)','saqueta(s)','scoop(s)','g
 
 PAGES.supl=function(){
   var s=CUR.sub.supl;
-  var h='<div class="pg-h"><h1>💊 Suplementação</h1></div><div class="subtabs">'+[['treino','🏋️ Treino'],['meds','💉 Medicação'],['comp','🏁 Competição']].map(function(x){return '<button data-act="sub" data-pg="supl" data-sub="'+x[0]+'" class="'+(s===x[0]?'on':'')+'">'+x[1]+'</button>';}).join('')+'</div>';
+  var h='<div class="pg-h"><h1>💊 Suplementação</h1></div><div class="subtabs">'+[['treino','🏋️ Treino'],['meds','💉 Medicação'],['comp','🏁 Competição'],['bib','📚 Biblioteca']].map(function(x){return '<button data-act="sub" data-pg="supl" data-sub="'+x[0]+'" class="'+(s===x[0]?'on':'')+'">'+x[1]+'</button>';}).join('')+'</div>';
   if(s==='meds')return h+rMeds();
   if(s==='comp')return h+rSuplComp();
+  if(s==='bib')return h+rBiblioteca();
   return h+rSuplTreino();
 };
 function suplAtivo(x,iso){if(x.ativo===false)return false;if(x.ini&&iso<x.ini)return false;if(x.fim&&iso>x.fim)return false;return true;}
-function suplHoje(x,iso){if(!suplAtivo(x,iso))return false;if(x.freq==='semana')return (x.dias||[]).indexOf(String(parseISO(iso).getDay()))>=0;return x.freq!=='sos';}
+function suplHoje(x,iso){if(x.soLib||!suplAtivo(x,iso))return false;if(x.freq==='semana')return (x.dias||[]).indexOf(String(parseISO(iso).getDay()))>=0;return x.freq!=='sos';}
 function doseTxt(x){return x.dose?[x.dose,x.unid].filter(Boolean).join(' '):'';}
 function adBadge(x){
   if(x.antidoping)return '<span class="bdg gr" title="Verificado na lista de substâncias proibidas">✓ antidoping</span>';
@@ -1478,7 +1488,7 @@ function adBadge(x){
 function rSuplTreino(){
   var vista=CUR.suplVista||'dia',iso=CUR.suplDia||todayISO();
   var h='<div class="row" style="margin-bottom:12px"><div class="chips"><button class="chip'+(vista==='dia'?' on':'')+'" data-act="supl-vista" data-v="dia">📅 Plano do dia</button><button class="chip'+(vista==='lista'?' on':'')+'" data-act="supl-vista" data-v="lista">📋 Todos</button></div><span class="sp"></span>'+rptBtn('rpt-supl')+'<button class="btn bp" data-act="supl-novo">+ Suplemento</button></div>';
-  if(!D.supl.length)return h+'<div class="cd empty">Sem suplementos. Junta cada um com foto, dose e momento da toma.<br><span class="sm">Dica: ao importar o plano alimentar em Nutrição, a app sugere os suplementos que lá aparecem.</span></div>';
+  if(!D.supl.some(function(x){return !x.soLib;}))return h+'<div class="cd empty">Sem suplementos. Junta cada um com foto, dose e momento da toma.<br><span class="sm">Dica: ao importar o plano alimentar em Nutrição, a app sugere os suplementos que lá aparecem.</span></div>';
   if(vista==='dia'){
     h+='<div class="row" style="margin-bottom:10px"><button class="btn bg bs" data-act="supl-dia" data-d="-1">‹</button><input type="date" class="inp" style="width:auto" value="'+iso+'" data-chg="supl-dia-set"><button class="btn bg bs" data-act="supl-dia" data-d="1">›</button><span class="sm mut">'+(iso===todayISO()?'hoje':DSEM_L[parseISO(iso).getDay()])+'</span></div>';
     var its=D.supl.filter(function(x){return suplHoje(x,iso);}).concat(D.meds.filter(function(x){return suplAtivo(x,iso)&&x.freq!=='sos';}).map(function(m){return Object.assign({_med:1},m);}));
@@ -1486,11 +1496,11 @@ function rSuplTreino(){
     var ord=MOMENTOS.concat(['Sem momento definido']);
     if(!its.length)h+='<div class="cd empty">Nada para tomar neste dia.</div>';
     ord.forEach(function(m){if(!grp[m])return;h+='<div class="cd"><h3>'+esc(m)+'</h3>'+grp[m].map(function(x){return '<div class="sup" style="margin-bottom:10px">'+thumbHTML(x.foto,x._med?'💉':'💊','sm')+'<div style="flex:1;min-width:0"><div class="b">'+esc(x.nome)+(x._med?' <span class="bdg p">medicação</span>':'')+(x.freq==='treino'?' <span class="bdg">dias de treino</span>':'')+'</div><div class="sm mut">'+esc(x._med?x.posologia||doseTxt(x):doseTxt(x))+(x.marca?' · '+esc(x.marca):'')+'</div></div></div>';}).join('')+'</div>';});
-    var sos=D.supl.filter(function(x){return suplAtivo(x,iso)&&x.freq==='sos';}).concat(D.meds.filter(function(x){return suplAtivo(x,iso)&&x.freq==='sos';}));
+    var sos=D.supl.filter(function(x){return !x.soLib&&suplAtivo(x,iso)&&x.freq==='sos';}).concat(D.meds.filter(function(x){return suplAtivo(x,iso)&&x.freq==='sos';}));
     if(sos.length)h+='<div class="cd"><h3>SOS · quando necessário</h3><div class="sm">'+sos.map(function(x){return esc(x.nome)+' ('+esc(x.posologia||doseTxt(x))+')';}).join(' · ')+'</div></div>';
     return h;
   }
-  var ls=D.supl.slice().sort(function(a,b){return ((a.ativo===false)-(b.ativo===false))||a.nome.localeCompare(b.nome);});
+  var ls=D.supl.filter(function(x){return !x.soLib;}).sort(function(a,b){return ((a.ativo===false)-(b.ativo===false))||a.nome.localeCompare(b.nome);});
   return h+'<div class="cds">'+ls.map(suplCard).join('')+'</div>';
 }
 function suplCard(x){
@@ -1524,11 +1534,12 @@ function suplEditor(x){
     '<label class="chk"><input type="checkbox" data-f="antidoping" '+(x.antidoping?'checked':'')+'> Verificado em termos de antidoping (lista proibida / lote certificado)</label>'+
     fl('Lote / certificação',inp('lote',x.lote,'placeholder="Ex.: Informed Sport, lote 23A11"'))+
     fl('Notas','<textarea data-f="notas">'+esc(x.notas)+'</textarea>')+
+    '<label class="chk"><input type="checkbox" data-f="treino" '+(!x.soLib?'checked':'')+'> Faz parte do plano diário de treino</label>'+
     '<label class="chk"><input type="checkbox" data-f="ativo" '+(x.ativo!==false?'checked':'')+'> Ativo</label>'+
     '<div class="md-f">'+(novo?'':'<button class="btn bd left" data-act="supl-apagar">🗑️</button>')+'<button class="btn bg" data-close>Cancelar</button><button class="btn bp" data-act="supl-guardar">Guardar</button></div>',{wide:true});
 }
 ACT['supl-freq']=function(a){gi('edDias').classList.toggle('hid',a.value!=='semana');};
-ACT['supl-guardar']=function(){var f=readForm(gi('md'));if(!f.nome){toast('Falta o nome','error');return;}var x=Object.assign(ED,f);(x._delF||[]).forEach(delFile);delete x._delF;upsert('supl',x);closeModal();rerender();toast('Suplemento guardado','success');};
+ACT['supl-guardar']=function(){var f=readForm(gi('md'));if(!f.nome){toast('Falta o nome','error');return;}var tr=f.treino;delete f.treino;var x=Object.assign(ED,f);x.soLib=!tr;var df=x._delF||[];delete x._delF;upsert('supl',x);delFilesIfUnused(df);closeModal();rerender();toast('Suplemento guardado','success');};
 ACT['supl-apagar']=function(){if(!confirm('Apagar «'+ED.nome+'»?'))return;removeItem('supl',ED.id);closeModal();rerender();};
 
 /* ---------- medicação ---------- */
@@ -1572,7 +1583,56 @@ function itemQuando(it){
 function itemOrd(it){return it.ref==='vespera'?-100000:it.ref==='momento'?-50000:it.ref==='hora'?-40000+(+String(it.hora||'0').replace(':','')||0):it.ref==='antes'?-(+it.min||0):it.ref==='durante'?0:(+it.min||0)+0.5;}
 function suplPorNome(n){n=normTxt(n);return D.supl.filter(function(x){var a=normTxt(x.nome),b=normTxt(x.marca||'');return n&&(n.indexOf(a)>=0||a.indexOf(n)>=0||(b&&n.indexOf(b)>=0));})[0]||null;}
 function itemIc(it){return it.suplId||SUP_KNOWN.some(function(k){return k[1].test(it.nome||'');})?'💊':'🍽️';}
-function itemFoto(it){if(it.foto)return it.foto;var s=it.suplId?byId('supl',it.suplId):suplPorNome(it.nome);return s?s.foto:null;}
+function itemFoto(it){var s=it.suplId?byId('supl',it.suplId):null;if(s&&s.foto)return s.foto;if(it.foto)return it.foto;s=s||suplPorNome(it.nome);return s?s.foto:null;}
+/* biblioteca: correspondência exata pelo nome */
+function libPorNome(n){n=normTxt(n).trim();if(!n)return null;return D.supl.filter(function(x){return normTxt(x.nome).trim()===n;})[0]||null;}
+/* todas as tomas dos protocolos ficam ligadas a um suplemento da biblioteca (cria-o se não existir) */
+function libSync(){
+  var ch=false;
+  D.protocolos.forEach(function(p){var pch=false;(p.itens||[]).forEach(function(it){
+    if(it.suplId&&byId('supl',it.suplId))return;
+    var s=libPorNome(it.nome);
+    if(!s){s=touch({id:gid(),nome:it.nome,marca:'',foto:it.foto||null,dose:'',unid:'',momentos:[],freq:'diario',dias:[],ini:'',fim:'',objetivo:'',antidoping:false,lote:'',notas:'',ativo:true,soLib:true});D.supl.push(s);}
+    else if(!s.foto&&it.foto){s.foto=it.foto;touch(s);}
+    it.suplId=s.id;pch=true;ch=true;
+  });if(pch)touch(p);});
+  if(ch)save();
+  return ch;
+}
+function libUsos(id){return D.protocolos.filter(function(p){return (p.itens||[]).some(function(i){return i.suplId===id;});}).map(function(p){return p.nome;});}
+function rBiblioteca(){
+  libSync();
+  var q=normTxt(CUR.libQ||''),ls=D.supl.slice().sort(function(a,b){return a.nome.localeCompare(b.nome,'pt');}).filter(function(x){return !q||normTxt(x.nome+' '+(x.marca||'')).indexOf(q)>=0;});
+  var h='<div class="row" style="margin-bottom:12px"><input class="inp" style="flex:1;min-width:160px" placeholder="🔎 Procurar suplemento" value="'+esc(CUR.libQ||'')+'" data-chg="lib-q"><button class="btn bp" data-act="lib-novo">+ Suplemento</button></div>'+
+    '<div class="sm mut" style="margin-bottom:10px">'+D.supl.length+' suplementos. Todos os que estão nos protocolos e no plano de treino aparecem aqui. Toca num para editar o nome, a foto ou a dose.</div>';
+  if(!ls.length)return h+'<div class="cd empty">'+(q?'Nada encontrado.':'Biblioteca vazia.')+'</div>';
+  return h+'<div class="libgrid">'+ls.map(function(x){var us=libUsos(x.id);
+    return '<div class="cd click libc" data-act="supl-editar" data-id="'+x.id+'">'+thumbHTML(x.foto,'💊','lib')+'<div class="b" style="margin-top:8px;line-height:1.2">'+esc(x.nome)+'</div>'+(x.marca?'<div class="xs mut">'+esc(x.marca)+'</div>':'')+
+      '<div class="row" style="gap:3px;margin-top:6px;justify-content:center">'+(!x.soLib?'<span class="bdg a">treino</span>':'')+(us.length?'<span class="bdg g" title="'+esc(us.join(', '))+'">'+us.length+' protocolo'+(us.length>1?'s':'')+'</span>':'')+'</div></div>';}).join('')+'</div>';
+}
+ACT['lib-q']=function(a){CUR.libQ=a.value;rerender();};
+ACT['lib-novo']=function(){suplEditor({id:gid(),nome:'',marca:'',foto:null,dose:'',unid:'',momentos:[],freq:'diario',dias:[],ini:'',fim:'',objetivo:'',antidoping:false,lote:'',notas:'',ativo:true,soLib:true});};
+/* escolher da biblioteca dentro do editor de protocolo */
+ACT['lib-pick']=function(){
+  libSync();
+  var ls=D.supl.slice().sort(function(a,b){return a.nome.localeCompare(b.nome,'pt');});
+  if(!ls.length){toast('A biblioteca ainda está vazia','info');return;}
+  openModal('<div class="md-h"><h2>📚 Escolher da biblioteca</h2><button class="ic" data-close>✕</button></div>'+
+    '<input class="inp" id="lpQ" placeholder="🔎 Procurar" style="margin-bottom:10px" data-inp="lp-filtro">'+
+    '<div class="sm mut" style="margin-bottom:8px">Toca nos suplementos que queres juntar ao protocolo.</div>'+
+    '<div class="libgrid" id="lpGrid">'+ls.map(function(x){return '<div class="cd click libc" data-act="lp-tog" data-id="'+x.id+'" data-n="'+esc(normTxt(x.nome+' '+(x.marca||'')))+'">'+thumbHTML(x.foto,'💊','lib')+'<div class="b" style="margin-top:8px;line-height:1.2">'+esc(x.nome)+'</div>'+(x.dose?'<div class="xs mut">'+esc(doseTxt(x))+'</div>':'')+'<div class="lp-ok">✓</div></div>';}).join('')+'</div>'+
+    '<div class="md-f"><button class="btn bg" data-close>Cancelar</button><button class="btn bp" data-act="lp-add" id="lpAdd" disabled>Adicionar</button></div>',{layer:2,wide:true});
+};
+ACT['lp-filtro']=function(a){var q=normTxt(a.value);gi('lpGrid').querySelectorAll('.libc').forEach(function(c){c.style.display=!q||c.dataset.n.indexOf(q)>=0?'':'none';});};
+ACT['lp-tog']=function(a){if(a.closest('[data-act="foto-ver"]')&&false)return;a.classList.toggle('sel');var n=gi('lpGrid').querySelectorAll('.libc.sel').length;var b=gi('lpAdd');b.disabled=!n;b.textContent=n?'Adicionar ('+n+')':'Adicionar';};
+ACT['lp-add']=function(){
+  var ids=Array.prototype.map.call(gi('lpGrid').querySelectorAll('.libc.sel'),function(c){return c.dataset.id;});
+  var box=gi('md').querySelector('[data-rows="itens"]');
+  ids.forEach(function(id){var x=byId('supl',id);box.insertAdjacentHTML('beforeend',rowItem({id:gid(),nome:x.nome,suplId:x.id,foto:x.foto,qtd:x.dose?doseTxt(x):'',ref:'antes',min:30}));});
+  closeModal(2);
+  box.querySelectorAll('img[data-lazy]').forEach(function(im){if(im.src)return;getFile({fid:im.dataset.lazy,n:1}).then(function(b){im.src=URL.createObjectURL(b);}).catch(function(){});});
+  toast(ids.length+' suplemento(s) adicionados — acerta a quantidade e quando tomar','success');
+};
 
 function rSuplComp(){
   var h=rPlaneador();
@@ -1680,9 +1740,10 @@ ACT['supl-plano-comp']=function(a){CUR.planC=a.dataset.c;CUR.sub.supl='comp';go(
 /* editor de protocolo */
 function rowItem(it){
   it=it||{id:gid(),ref:'antes',min:30};
+  var lf=itemFoto(it);if(lf)it=Object.assign({},it,{foto:lf});
   var fotoJ=it.foto?esc(JSON.stringify(it.foto)):'';
   return '<div class="mini-l" style="border:1px solid var(--b);border-radius:10px;padding:8px;align-items:flex-start" data-id="'+it.id+'">'+
-    '<input type="hidden" data-r="id" value="'+it.id+'"><input type="hidden" data-r="foto" value="'+fotoJ+'">'+
+    '<input type="hidden" data-r="id" value="'+it.id+'"><input type="hidden" data-r="foto" value="'+fotoJ+'"><input type="hidden" data-r="suplId" value="'+esc(it.suplId||'')+'">'+
     '<div class="thumb sm" data-act="prot-it-foto" style="cursor:pointer" title="Foto">'+(it.foto?'<img alt="" data-lazy="'+it.foto.fid+'">':'📷')+'</div>'+
     '<div style="flex:1;display:flex;flex-wrap:wrap;gap:6px;min-width:0"><input data-r="nome" list="dlSupl" value="'+esc(it.nome||'')+'" placeholder="O quê (ex.: Cafeína)" style="flex:2;min-width:140px"><input data-r="qtd" value="'+esc(it.qtd||'')+'" placeholder="Quantidade (ex.: 200 mg)" style="flex:1;min-width:110px">'+
     '<select data-r="ref" data-chg="prot-ref">'+optHTML(REF,it.ref)+'</select>'+
@@ -1693,7 +1754,7 @@ function rowItem(it){
 }
 ROWS.item=rowItem;
 ACT['prot-ref']=function(a){var r=a.closest('.mini-l'),v=a.value;r.querySelector('[data-r="min"]').classList.toggle('hid',!(v==='antes'||v==='depois'));r.querySelector('[data-r="hora"]').classList.toggle('hid',!(v==='hora'||v==='vespera'));r.querySelector('[data-r="momento"]').classList.toggle('hid',v!=='momento');};
-ACT['prot-it-foto']=function(a){var row=a.closest('.mini-l');pickFile('image/*',function(f){uploadPicked(f).then(function(r){row.querySelector('[data-r="foto"]').value=JSON.stringify(r);a.innerHTML='';getFile(r).then(function(b){a.innerHTML='<img alt="" src="'+URL.createObjectURL(b)+'">';});});});};
+ACT['prot-it-foto']=function(a){var row=a.closest('.mini-l');pickFile('image/*',function(f){uploadPicked(f).then(function(r){row.querySelector('[data-r="foto"]').value=JSON.stringify(r);var sid=row.querySelector('[data-r="suplId"]').value,s=sid&&byId('supl',sid);if(s){s.foto=r;upsert('supl',s);}a.innerHTML='';getFile(r).then(function(b){a.innerHTML='<img alt="" src="'+URL.createObjectURL(b)+'">';});});});};
 ACT['prot-novo']=function(){protEditor({id:gid(),nome:'',notas:'',itens:[]});};
 ACT['prot-editar']=function(a){protEditor(JSON.parse(JSON.stringify(byId('protocolos',a.dataset.id))));};
 function protEditor(p){
@@ -1702,7 +1763,7 @@ function protEditor(p){
   openModal('<div class="md-h"><h2>📋 Protocolo de competição</h2><button class="ic" data-close>✕</button></div>'+
     fl('Nome',inp('nome',p.nome,'autofocus placeholder="Ex.: Prova de manhã · 200/400 L"'))+
     '<datalist id="dlSupl">'+D.supl.map(function(s){return '<option value="'+esc(s.nome)+'">';}).join('')+'</datalist>'+
-    '<div class="fl"><span>O que tomar e quando</span><div data-rows="itens" style="display:flex;flex-direction:column;gap:8px">'+its.map(rowItem).join('')+'</div><button class="btn bg bs" style="align-self:flex-start;margin-top:6px" data-act="row-add" data-rows="itens" data-tpl="item">+ toma</button></div>'+
+    '<div class="fl"><span>O que tomar e quando</span><div data-rows="itens" style="display:flex;flex-direction:column;gap:8px">'+its.map(rowItem).join('')+'</div><div class="row" style="margin-top:6px"><button class="btn bp bs" data-act="lib-pick">📚 Escolher da biblioteca</button><button class="btn bg bs" data-act="row-add" data-rows="itens" data-tpl="item">+ toma nova</button></div></div>'+
     fl('Notas','<textarea data-f="notas">'+esc(p.notas||'')+'</textarea>')+
     '<div class="md-f">'+(novo?'':'<button class="btn bd left" data-act="prot-apagar">🗑️</button><button class="btn bg" data-act="prot-dup">Duplicar</button>')+'<button class="btn bg" data-close>Cancelar</button><button class="btn bp" data-act="prot-guardar">Guardar</button></div>',{wide:true});
   gi('md').querySelectorAll('img[data-lazy]').forEach(function(im){getFile({fid:im.dataset.lazy,n:1}).then(function(b){im.src=URL.createObjectURL(b);}).catch(function(){});});
@@ -1711,10 +1772,10 @@ function readProt(){
   var md=gi('md'),f=readForm(md);
   var its=readRows(md,'itens').filter(function(x){return x.nome;}).map(function(x){var o={id:x.id||gid(),nome:x.nome,qtd:x.qtd,ref:x.ref,notas:x.notas};
     if(x.ref==='antes'||x.ref==='depois')o.min=+x.min||0;if(x.ref==='hora'||x.ref==='vespera')o.hora=x.hora;if(x.ref==='momento')o.momento=x.momento;
-    if(x.foto){try{o.foto=JSON.parse(x.foto);}catch(e){}}var s=suplPorNome(x.nome);if(s)o.suplId=s.id;return o;});
+    if(x.foto){try{o.foto=JSON.parse(x.foto);}catch(e){}}var s=x.suplId&&byId('supl',x.suplId);if(s&&normTxt(s.nome).trim()!==normTxt(x.nome).trim())s=null;s=s||libPorNome(x.nome);if(s){o.suplId=s.id;if(o.foto&&!s.foto){s.foto=o.foto;touch(s);}}return o;});
   return {nome:f.nome,notas:f.notas,itens:its};
 }
-ACT['prot-guardar']=function(){var r=readProt();if(!r.nome){toast('Dá um nome ao protocolo','error');return;}Object.assign(ED,r);upsert('protocolos',ED);closeModal();rerender();toast('Protocolo guardado','success');};
+ACT['prot-guardar']=function(){var r=readProt();if(!r.nome){toast('Dá um nome ao protocolo','error');return;}Object.assign(ED,r);upsert('protocolos',ED);libSync();closeModal();rerender();toast('Protocolo guardado','success');};
 ACT['prot-dup']=function(){var r=readProt();var n={id:gid(),nome:(r.nome||'Protocolo')+' (cópia)',notas:r.notas,itens:r.itens.map(function(i){return Object.assign({},i,{id:gid()});})};closeModal();setTimeout(function(){protEditor(n);},50);};
 ACT['prot-apagar']=function(){if(!confirm('Apagar o protocolo «'+ED.nome+'»?'))return;removeItem('protocolos',ED.id);D.comps.forEach(function(c){var pl=c.planoSupl||{},ch=false;for(var k in pl)if(pl[k]===ED.id){delete pl[k];ch=true;}if(ch)touch(c);});save();closeModal();rerender();};
 
@@ -2164,7 +2225,7 @@ function rptFotos(list){
   return Promise.all(ps).then(function(a){var m={};a.forEach(function(p){if(p[1])m[p[0]]=p[1];});return m;});
 }
 ACT['rpt-supl']=function(){
-  var hj=todayISO(),sup=D.supl.slice().sort(function(a,b){return ((a.ativo===false)-(b.ativo===false))||a.nome.localeCompare(b.nome);}),med=D.meds.slice().sort(function(a,b){return (b.ini||'').localeCompare(a.ini||'');});
+  var hj=todayISO(),sup=D.supl.filter(function(x){return !x.soLib;}).sort(function(a,b){return ((a.ativo===false)-(b.ativo===false))||a.nome.localeCompare(b.nome);}),med=D.meds.slice().sort(function(a,b){return (b.ini||'').localeCompare(a.ini||'');});
   toast('⏳ A preparar o relatório…','info');
   rptFotos(sup.concat(med)).then(function(F){
     function ft(x){return F[x.id]?'<img class="photo" src="'+F[x.id]+'">':'';}
